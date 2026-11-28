@@ -1,0 +1,62 @@
+# ==========================================
+# Visual Studio / .NET / C# Build Artifacts
+# ==========================================
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio cache and user-specific settings
+.vs/
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+.idea/
+
+# NuGet & MSBuild
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# ==========================================
+# Cities: Skylines II Modding & UI Artifacts
+# ==========================================
+# Packaged mod outputs & local test builds
+*.zip
+*.cok
+*.dll
+*.pdb
+
+# UI / React / Node artifacts (if present from template)
+UI/node_modules/
+UI/build/
+UI/dist/
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ==========================================
+# OS & Editor Temporary Files
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+*.pid
+*~

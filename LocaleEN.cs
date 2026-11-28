@@ -1,0 +1,51 @@
+using Colossal;
+using Game.Settings;
+using System.Collections.Generic;
+
+namespace StuckEntityCleaner
+{
+    /// <summary>
+    /// Provides English labels and descriptions for the mod settings.
+    /// </summary>
+    public class LocaleEN : IDictionarySource
+    {
+        private readonly ModSettings m_Settings;
+
+        public LocaleEN(ModSettings settings)
+        {
+            m_Settings = settings;
+        }
+
+        public IEnumerable<KeyValuePair<string, string>> ReadEntries(
+            IList<IDictionaryEntryError> errors,
+            Dictionary<string, int> indexCounts)
+        {
+            return new Dictionary<string, string>
+            {
+                { m_Settings.GetSettingsLocaleID(), "Stuck Entity Cleaner" },
+                { m_Settings.GetOptionTabLocaleID(ModSettings.kSection), "Main" },
+                { m_Settings.GetOptionGroupLocaleID(ModSettings.kGeneralGroup), "Cleaner" },
+                { m_Settings.GetOptionGroupLocaleID(ModSettings.kActionsGroup), "Actions" },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.EnableCleaner)), "Enable cleaner" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.EnableCleaner)), "Enable or disable automatic stuck-entity cleanup." },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanVehicles)), "Clean vehicles" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanVehicles)), "Allow cleanup of stuck vehicles." },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanHearses)), "Clean hearses" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanHearses)), "Allow cleanup of stuck hearses." },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanCitizens)), "Clean citizens" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanCitizens)), "Allow cleanup of stuck citizens." },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanNow)), "Clean now" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanNow)), "Immediately request a cleanup pass." },
+            };
+        }
+
+        public void Unload()
+        {
+        }
+    }
+}

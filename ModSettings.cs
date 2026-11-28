@@ -1,0 +1,70 @@
+using Colossal.IO.AssetDatabase;
+using Game.Modding;
+using Game.Settings;
+using System;
+
+namespace StuckEntityCleaner
+{
+    /// <summary>
+    /// Stores the automatic cleanup options and exposes the manual cleanup action.
+    /// </summary>
+    [FileLocation(nameof(StuckEntityCleaner))]
+    [SettingsUIGroupOrder(kGeneralGroup, kActionsGroup)]
+    [SettingsUIShowGroupName(kGeneralGroup, kActionsGroup)]
+    public class ModSettings : ModSetting
+    {
+        public const string kSection = "Main";
+        public const string kGeneralGroup = "General";
+        public const string kActionsGroup = "Actions";
+
+        public ModSettings(IMod mod) : base(mod)
+        {
+            Current = this;
+        }
+
+        public static Action ForceCleanRequested;
+        public static ModSettings Current { get; private set; }
+
+        [SettingsUISection(kSection, kGeneralGroup)]
+        public bool EnableCleaner { get; set; }
+
+        [SettingsUISection(kSection, kGeneralGroup)]
+        public bool CleanVehicles { get; set; }
+
+        [SettingsUISection(kSection, kGeneralGroup)]
+        public bool CleanHearses { get; set; }
+
+        [SettingsUISection(kSection, kGeneralGroup)]
+        public bool CleanCitizens { get; set; }
+
+        [SettingsUIButton]
+        [SettingsUISection(kSection, kActionsGroup)]
+        public bool CleanNow
+        {
+            set
+            {
+                Mod.log.Info("Manual cleanup requested");
+                ForceClean();
+            }
+        }
+
+        /// <summary>
+        /// Requests an immediate cleanup pass from a registered cleanup system.
+        /// </summary>
+        public static void ForceClean()
+        {
+            if (ForceCleanRequested != null)
+                ForceCleanRequested.Invoke();
+            else
+                Mod.log.Warn("Manual cleanup requested, but no cleanup system is registered");
+        }
+
+        public override void SetDefaults()
+        {
+            EnableCleaner = true;
+            CleanVehicles = true;
+            CleanHearses = true;
+            CleanCitizens = true;
+        }
+    }
+}
