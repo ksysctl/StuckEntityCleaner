@@ -1,0 +1,51 @@
+using Colossal;
+using Game.Settings;
+using System.Collections.Generic;
+
+namespace StuckEntityCleaner
+{
+    /// <summary>
+    /// Proporciona etiquetas y descripciones en español para los ajustes del mod.
+    /// </summary>
+    public class LocaleES : IDictionarySource
+    {
+        private readonly ModSettings m_Settings;
+
+        public LocaleES(ModSettings settings)
+        {
+            m_Settings = settings;
+        }
+
+        public IEnumerable<KeyValuePair<string, string>> ReadEntries(
+            IList<IDictionaryEntryError> errors,
+            Dictionary<string, int> indexCounts)
+        {
+            return new Dictionary<string, string>
+            {
+                { m_Settings.GetSettingsLocaleID(), "Limpiador de entidades atascadas" },
+                { m_Settings.GetOptionTabLocaleID(ModSettings.kSection), "Principal" },
+                { m_Settings.GetOptionGroupLocaleID(ModSettings.kGeneralGroup), "Limpieza" },
+                { m_Settings.GetOptionGroupLocaleID(ModSettings.kActionsGroup), "Acciones" },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.EnableCleaner)), "Activar limpieza" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.EnableCleaner)), "Activa o desactiva la limpieza automática de entidades atascadas." },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanVehicles)), "Limpiar vehículos" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanVehicles)), "Permite limpiar los vehículos atascados." },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanHearses)), "Limpiar coches fúnebres" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanHearses)), "Permite limpiar los coches fúnebres atascados." },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanCitizens)), "Limpiar ciudadanos" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanCitizens)), "Permite limpiar a los ciudadanos atascados." },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanNow)), "Limpiar ahora" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanNow)), "Solicita una limpieza de inmediato." },
+            };
+        }
+
+        public void Unload()
+        {
+        }
+    }
+}

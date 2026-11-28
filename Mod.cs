@@ -23,6 +23,7 @@ namespace StuckEntityCleaner
             m_Settings = new ModSettings(this);
             m_Settings.RegisterInOptionsUI();
             GameManager.instance.localizationManager.AddSource("en-US", new LocaleEN(m_Settings));
+            GameManager.instance.localizationManager.AddSource("es-ES", new LocaleES(m_Settings));
             AssetDatabase.global.LoadSettings(nameof(StuckEntityCleaner), m_Settings, new ModSettings(this));
         }
 
