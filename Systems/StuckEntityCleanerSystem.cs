@@ -23,6 +23,9 @@ namespace StuckEntityCleaner.Systems
         private EntityQuery m_CitizenQuery;
         private bool m_ForceCleanRequested;
 
+        /// <summary>
+        /// Initializes cached ECS queries and subscribes to the manual-clean event.
+        /// </summary>
         protected override void OnCreate()
         {
             base.OnCreate();
@@ -47,12 +50,18 @@ namespace StuckEntityCleaner.Systems
 
         }
 
+        /// <summary>
+        /// Unsubscribes from the manual-clean event and releases system resources.
+        /// </summary>
         protected override void OnDestroy()
         {
             ModSettings.ForceCleanRequested -= ForceClean;
             base.OnDestroy();
         }
 
+        /// <summary>
+        /// Controls update frequency for game simulation while returning normal frequency for other phases.
+        /// </summary>
         public override int GetUpdateInterval(SystemUpdatePhase phase)
         {
             return phase == SystemUpdatePhase.GameSimulation ? 512 : 1;
@@ -68,6 +77,9 @@ namespace StuckEntityCleaner.Systems
                 Mod.log.Info("Stuck Entity Cleaner force-clean requested");
         }
 
+        /// <summary>
+        /// Validates settings and dispatches enabled cleanup passes to vehicle and citizen queries.
+        /// </summary>
         protected override void OnUpdate()
         {
             ModSettings settings = ModSettings.Current;
@@ -98,6 +110,9 @@ namespace StuckEntityCleaner.Systems
                 ProcessCitizenQuery(forceClean, settings);
         }
 
+        /// <summary>
+        /// Processes eligible vehicles and hearses using failed paths and stationary strike counts.
+        /// </summary>
         private void ProcessVehicleQuery(bool forceClean, ModSettings settings)
         {
             NativeArray<Entity> entities = m_VehicleQuery.ToEntityArray(Allocator.Temp);
@@ -106,6 +121,7 @@ namespace StuckEntityCleaner.Systems
                 for (int i = 0; i < entities.Length; i++)
                 {
                     Entity entity = entities[i];
+                    // Skip stale or already-scheduled entities before reading components.
                     if (!EntityManager.Exists(entity) || EntityManager.HasComponent<Deleted>(entity))
                         continue;
 
@@ -133,6 +149,7 @@ namespace StuckEntityCleaner.Systems
                             Mod.log.Info($"Stuck {entityType} detected: Entity={entity.Index}, Reason={reason}, StuckCount={tracker.StuckCount}");
                         }
 
+                        // Deleted is an engine-owned cleanup signal; this mod never destroys entities directly.
                         MarkDeleted(entity);
                         if (settings.DebugLogs)
                             Mod.log.Info($"Stuck { (isHearse ? "hearse" : "vehicle") } cleaned: Entity={entity.Index}");
@@ -141,10 +158,14 @@ namespace StuckEntityCleaner.Systems
             }
             finally
             {
+                // Temporary native allocations must be released even if component access throws.
                 entities.Dispose();
             }
         }
 
+        /// <summary>
+        /// Processes eligible citizens and marks transport-stuck or force-clean eligible entities for cleanup.
+        /// </summary>
         private void ProcessCitizenQuery(bool forceClean, ModSettings settings)
         {
             NativeArray<Entity> entities = m_CitizenQuery.ToEntityArray(Allocator.Temp);
@@ -181,6 +202,9 @@ namespace StuckEntityCleaner.Systems
             }
         }
 
+        /// <summary>
+        /// Returns an existing position tracker or creates one at the entity's current position.
+        /// </summary>
         private StuckTracker GetOrInitializeTracker(Entity entity, float3 position)
         {
             if (EntityManager.HasComponent<StuckTracker>(entity))
@@ -196,6 +220,9 @@ namespace StuckEntityCleaner.Systems
             return tracker;
         }
 
+        /// <summary>
+        /// Safely schedules an entity for cleanup unless it is already marked deleted.
+        /// </summary>
         private void MarkDeleted(Entity entity)
         {
             if (!EntityManager.HasComponent<Deleted>(entity))

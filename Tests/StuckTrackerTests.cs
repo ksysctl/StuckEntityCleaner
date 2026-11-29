@@ -6,6 +6,9 @@ namespace StuckEntityCleaner.Tests
 {
     public class StuckTrackerTests
     {
+        /// <summary>
+        /// Verifies stationary positions increase the stuck strike count.
+        /// </summary>
         [Fact]
         public void Update_IncreasesStuckCountForStationaryPosition()
         {
@@ -20,6 +23,9 @@ namespace StuckEntityCleaner.Tests
             Assert.Equal(3, tracker.StuckCount);
         }
 
+        /// <summary>
+        /// Verifies movement clears the accumulated stuck strike count.
+        /// </summary>
         [Fact]
         public void Update_ResetsStuckCountWhenEntityMoves()
         {
@@ -34,6 +40,9 @@ namespace StuckEntityCleaner.Tests
             Assert.Equal(0, tracker.StuckCount);
         }
 
+        /// <summary>
+        /// Verifies the tracker reaches the cleanup threshold after repeated stationary updates.
+        /// </summary>
         [Fact]
         public void Update_ReachesThresholdAtConfiguredCount()
         {

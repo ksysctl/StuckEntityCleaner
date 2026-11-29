@@ -9,12 +9,19 @@ namespace StuckEntityCleaner
 {
     public class Mod : IMod
     {
+        /// <summary>
+        /// Writes mod lifecycle and diagnostics to the Cities: Skylines logging system.
+        /// </summary>
         public static ILog log = LogManager.GetLogger($"{nameof(StuckEntityCleaner)}.{nameof(Mod)}").SetShowsErrorsInUI(false);
         private ModSettings m_Settings;
 
+        /// <summary>
+        /// Registers the cleanup system, settings UI, localization, and persisted settings.
+        /// </summary>
         public void OnLoad(UpdateSystem updateSystem)
         {
             log.Info(nameof(OnLoad));
+            // Run the cleanup pass only during game simulation updates.
             updateSystem.UpdateAt<StuckEntityCleanerSystem>(SystemUpdatePhase.GameSimulation);
 
             if (GameManager.instance.modManager.TryGetExecutableAsset(this, out var asset))
@@ -34,6 +41,9 @@ namespace StuckEntityCleaner
                 log.Info($"Stuck Entity Cleaner settings loaded; cleaner enabled={ModSettings.Current.EnableCleaner}");
         }
 
+        /// <summary>
+        /// Unregisters settings UI and releases the settings reference when the mod unloads.
+        /// </summary>
         public void OnDispose()
         {
             log.Info(nameof(OnDispose));

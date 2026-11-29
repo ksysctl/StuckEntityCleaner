@@ -8,7 +8,14 @@ namespace StuckEntityCleaner.Components
     /// </summary>
     public struct StuckTracker : IComponentData
     {
+        /// <summary>
+        /// Stores the last observed position used to measure stationarity.
+        /// </summary>
         public float3 LastPosition;
+
+        /// <summary>
+        /// Counts consecutive updates with negligible entity movement.
+        /// </summary>
         public int StuckCount;
 
         /// <summary>

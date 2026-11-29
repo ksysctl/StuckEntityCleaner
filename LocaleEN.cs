@@ -11,11 +11,17 @@ namespace StuckEntityCleaner
     {
         private readonly ModSettings m_Settings;
 
+        /// <summary>
+        /// Initializes the English localization source with the active settings instance.
+        /// </summary>
         public LocaleEN(ModSettings settings)
         {
             m_Settings = settings;
         }
 
+        /// <summary>
+        /// Builds the English localization entries for settings labels and descriptions.
+        /// </summary>
         public IEnumerable<KeyValuePair<string, string>> ReadEntries(
             IList<IDictionaryEntryError> errors,
             Dictionary<string, int> indexCounts)
@@ -47,6 +53,9 @@ namespace StuckEntityCleaner
             };
         }
 
+        /// <summary>
+        /// Releases resources when the localization source is unloaded.
+        /// </summary>
         public void Unload()
         {
         }

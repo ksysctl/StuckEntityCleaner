@@ -17,6 +17,9 @@ namespace StuckEntityCleaner
         public const string kGeneralGroup = "General";
         public const string kActionsGroup = "Actions";
 
+        /// <summary>
+        /// Initializes mod settings against the hosting mod instance.
+        /// </summary>
         public ModSettings(IMod mod) : base(mod)
         {
         }
@@ -54,6 +57,7 @@ namespace StuckEntityCleaner
             set
             {
                 Mod.log.Info("Manual cleanup requested");
+                // Notify the ECS system; the cleanup itself runs on the next simulation update.
                 ForceClean();
             }
         }
@@ -69,6 +73,9 @@ namespace StuckEntityCleaner
                 Mod.log.Warn("Manual cleanup requested, but no cleanup system is registered");
         }
 
+        /// <summary>
+        /// Applies default options used when no persisted settings exist.
+        /// </summary>
         public override void SetDefaults()
         {
             EnableCleaner = true;

@@ -11,11 +11,17 @@ namespace StuckEntityCleaner
     {
         private readonly ModSettings m_Settings;
 
+        /// <summary>
+        /// Inicializa la fuente de localización en español con la instancia de ajustes activa.
+        /// </summary>
         public LocaleES(ModSettings settings)
         {
             m_Settings = settings;
         }
 
+        /// <summary>
+        /// Construye las entradas de localización en español para etiquetas y descripciones.
+        /// </summary>
         public IEnumerable<KeyValuePair<string, string>> ReadEntries(
             IList<IDictionaryEntryError> errors,
             Dictionary<string, int> indexCounts)
@@ -47,6 +53,9 @@ namespace StuckEntityCleaner
             };
         }
 
+        /// <summary>
+        /// Libera recursos cuando se descarga la fuente de localización.
+        /// </summary>
         public void Unload()
         {
         }
