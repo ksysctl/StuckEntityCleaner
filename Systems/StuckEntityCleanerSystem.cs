@@ -137,6 +137,17 @@ namespace StuckEntityCleaner.Systems
                     if (!EntityManager.Exists(entity) || EntityManager.HasComponent<Deleted>(entity))
                         continue;
 
+                    bool hasAttachment = EntityManager.HasComponent<Attached>(entity);
+                    bool orphanedAttachment = false;
+                    if (hasAttachment)
+                    {
+                        Attached attached = EntityManager.GetComponentData<Attached>(entity);
+                        orphanedAttachment = !EntityManager.Exists(attached.m_Parent)
+                            || EntityManager.HasComponent<Deleted>(attached.m_Parent);
+                        if (!orphanedAttachment)
+                            continue;
+                    }
+
                     Transform transform = EntityManager.GetComponentData<Transform>(entity);
                     StuckTracker tracker = GetOrInitializeTracker(entity, transform.m_Position);
                     StuckTracker.Update(ref tracker, transform.m_Position, 0.25f);
@@ -148,7 +159,7 @@ namespace StuckEntityCleaner.Systems
                     if ((isHearse && !settings.CleanHearses) ||
                         (!isHearse && !settings.CleanVehicles))
                         continue;
-                    bool eligible = hasFailedPath || tracker.StuckCount >= StuckThreshold;
+                    bool eligible = orphanedAttachment || hasFailedPath || tracker.StuckCount >= StuckThreshold;
 
                     EntityManager.SetComponentData(entity, tracker);
 
@@ -157,7 +168,9 @@ namespace StuckEntityCleaner.Systems
                         if (settings.DebugLogs)
                         {
                             string entityType = isHearse ? "hearse" : "vehicle";
-                            string reason = hasFailedPath ? "failed or obsolete path" : "stationary threshold";
+                            string reason = orphanedAttachment
+                                ? "orphaned attachment"
+                                : hasFailedPath ? "failed or obsolete path" : "stationary threshold";
                             Mod.log.Debug($"Stuck {entityType} detected: Entity={entity.Index}, Reason={reason}, StuckCount={tracker.StuckCount}");
                         }
 
