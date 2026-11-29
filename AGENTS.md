@@ -13,6 +13,11 @@
 ## Build & Verification Commands
 - **Build:** `dotnet build -c Release`
 - **Clean:** `dotnet clean`
+- **Unit tests and coverage:** `dotnet test Tests\StuckEntityCleaner.Tests.csproj -c Release -p:ModPublisherCommand=Update --collect:"XPlat Code Coverage"`
+
+## Testing Standards
+- Aim for at least **80% line coverage** of production code with focused unit tests; add or update tests for each behavior change.
+- Do not exclude untested production code just to reach the coverage target. If game-runtime/ECS code cannot run in the unit-test host, document the gap and use a testable extraction or game-host integration test where practical.
 
 ## Global Coding Standards & CS2 ECS Rules (Critical)
 1. **Safe Entity Deletion:** NEVER call `EntityManager.DestroyEntity()`. Always mark entities for safe engine cleanup by adding the `Game.Common.Deleted` component (`EntityManager.AddComponent<Game.Common.Deleted>(entity)`).
@@ -24,6 +29,7 @@
    - Cache all `EntityQuery` objects in `OnCreate()`. **Zero heap allocations** inside `OnUpdate()`.
    - Throttle execution via `GetUpdateInterval(SystemUpdatePhase phase)` (e.g., return `512` or `1024` simulation frames).
 4. **C# Conventions:** `PascalCase` for public APIs, `_camelCase` for private fields, XML `<summary>` docs on all public types.
+5. **Documentation:** Add or update method documentation and comments when behavior or signatures change; remove or correct stale comments, and avoid comments that merely restate the code.
 
 ---
 

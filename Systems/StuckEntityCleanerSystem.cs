@@ -185,6 +185,10 @@ namespace StuckEntityCleaner.Systems
                         }
                     }
                 }
+
+                int orphanedTrailers = MarkOrphanedTrailersDeleted(trailers);
+                if (settings.DebugLogs && orphanedTrailers > 0)
+                    Mod.log.Info($"Orphaned trailers cleaned: Count={orphanedTrailers}");
             }
             finally
             {
@@ -282,6 +286,43 @@ namespace StuckEntityCleaner.Systems
             }
 
             return deletedCount;
+        }
+
+        /// <summary>
+        /// Marks trailers for cleanup when their parent is missing or already scheduled for cleanup.
+        /// </summary>
+        private int MarkOrphanedTrailersDeleted(NativeArray<Entity> trailers)
+        {
+            int deletedCount = 0;
+            for (int i = 0; i < trailers.Length; i++)
+            {
+                Entity trailer = trailers[i];
+                if (MarkOrphanedTrailerForDeletion(EntityManager, trailer))
+                    deletedCount++;
+            }
+
+            return deletedCount;
+        }
+
+        /// <summary>
+        /// Marks an attached trailer for cleanup when its parent is missing or already deleted.
+        /// </summary>
+        /// <param name="entityManager">The entity manager used to inspect and mark entities.</param>
+        /// <param name="trailer">The trailer entity to inspect.</param>
+        /// <returns><see langword="true"/> if the trailer was newly marked for cleanup.</returns>
+        private static bool MarkOrphanedTrailerForDeletion(EntityManager entityManager, Entity trailer)
+        {
+            if (!entityManager.Exists(trailer) || entityManager.HasComponent<Deleted>(trailer))
+                return false;
+
+            Attached attached = entityManager.GetComponentData<Attached>(trailer);
+            bool parentExists = entityManager.Exists(attached.m_Parent);
+            bool parentDeleted = parentExists && entityManager.HasComponent<Deleted>(attached.m_Parent);
+            if (!TrailerCleanupPolicy.IsOrphaned(parentExists, parentDeleted))
+                return false;
+
+            entityManager.AddComponent<Deleted>(trailer);
+            return true;
         }
     }
 }

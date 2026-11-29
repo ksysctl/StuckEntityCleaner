@@ -7,6 +7,7 @@ Stuck Entity Cleaner is a Cities: Skylines II mod that periodically detects and 
 - Detects vehicles and hearses with failed or obsolete paths.
 - Tracks stationary entities and cleans them after repeated updates without significant movement.
 - Detects citizens stuck in transport for too long.
+- Marks attached trailers for cleanup when their parent is missing or already marked for cleanup.
 - Excludes deleted entities, temporary entities, parked cars, and parked trains.
 - Provides English and Spanish localization.
 - Includes a manual **Clean now** action in the mod settings.
@@ -30,9 +31,11 @@ All cleanup options are enabled by default:
 
 ## How it works
 
-The ECS system runs in the game simulation update phase. It caches separate queries for vehicles and citizens, and each eligible entity receives a `StuckTracker` component that stores its last position and stationary strike count. The system checks every 512 game-simulation frames; an entity reaches the stationary threshold after 8 consecutive checks without significant movement (about 4,096 game-simulation frames). This is a frame count, not a fixed duration in seconds, so elapsed real time depends on simulation speed. Vehicles and hearses with failed or obsolete paths can be cleaned immediately without waiting for the stationary threshold.
+The ECS system runs in the game simulation update phase. It caches separate queries for vehicles, attached trailers, and citizens, and each eligible entity receives a `StuckTracker` component that stores its last position and stationary strike count. The system checks every 512 game-simulation frames; an entity reaches the stationary threshold after 8 consecutive checks without significant movement (about 4,096 game-simulation frames). This is a frame count, not a fixed duration in seconds, so elapsed real time depends on simulation speed. Vehicles and hearses with failed or obsolete paths can be cleaned immediately without waiting for the stationary threshold.
 
 Cleanup is performed by adding `Game.Common.Deleted` to an eligible entity. The mod does not call `EntityManager.DestroyEntity()` directly.
+
+When vehicle or hearse cleanup is enabled, the vehicle pass also checks attached `CarTrailer` entities independently of the vehicle query. This catches trailers whose parent is already missing or marked `Deleted`, including trailers that do not match the main vehicle query.
 
 ## Workflow
 
@@ -60,7 +63,7 @@ flowchart TD
     B -- Yes --> C{Manual clean requested?}
     C -- Yes --> D[Enable force-clean flag]
     C -- No --> E[Use automatic detection]
-    D --> F[Process vehicle query]
+    D --> F[Process vehicle and trailer queries]
     E --> F
     F --> G[Process citizen query]
     G --> Z
@@ -127,6 +130,7 @@ classDiagram
 
     class StuckEntityCleanerSystem {
         -EntityQuery m_VehicleQuery
+        -EntityQuery m_TrailerQuery
         -EntityQuery m_CitizenQuery
         -bool m_ForceCleanRequested
         +ForceClean()
@@ -138,6 +142,8 @@ classDiagram
         +int StuckCount
     }
 
+    class TrailerCleanupPolicy
+
     class LocaleEN
     class LocaleES
 
@@ -147,6 +153,7 @@ classDiagram
     Mod --> LocaleES : registers
     ModSettings --> StuckEntityCleanerSystem : requests manual cleanup
     StuckEntityCleanerSystem --> StuckTracker : reads and updates
+    StuckEntityCleanerSystem --> TrailerCleanupPolicy : checks parent state
 ```
 
 ## Requirements
@@ -162,6 +169,14 @@ Build the mod in Release configuration:
 ```powershell
 dotnet build -c Release
 ```
+
+Run unit tests and collect coverage:
+
+```powershell
+dotnet test Tests\StuckEntityCleaner.Tests.csproj -c Release -p:ModPublisherCommand=Update --collect:"XPlat Code Coverage"
+```
+
+The Cobertura report is written under `Tests\TestResults`.
 
 ## Mod Store Media
 

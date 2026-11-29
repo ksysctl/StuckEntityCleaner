@@ -7,6 +7,9 @@ using StuckEntityCleaner.Systems;
 
 namespace StuckEntityCleaner
 {
+    /// <summary>
+    /// Registers the mod's settings, localization sources, and simulation system.
+    /// </summary>
     public class Mod : IMod
     {
         /// <summary>
