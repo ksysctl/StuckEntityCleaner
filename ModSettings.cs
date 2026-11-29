@@ -19,11 +19,18 @@ namespace StuckEntityCleaner
 
         public ModSettings(IMod mod) : base(mod)
         {
-            Current = this;
         }
 
         public static Action ForceCleanRequested;
         public static ModSettings Current { get; private set; }
+
+        /// <summary>
+        /// Sets the settings instance used by ECS systems.
+        /// </summary>
+        public static void SetCurrent(ModSettings settings)
+        {
+            Current = settings;
+        }
 
         [SettingsUISection(kSection, kGeneralGroup)]
         public bool EnableCleaner { get; set; }

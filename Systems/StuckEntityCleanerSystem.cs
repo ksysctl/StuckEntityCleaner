@@ -45,8 +45,6 @@ namespace StuckEntityCleaner.Systems
                 ComponentType.Exclude<Deleted>(),
                 ComponentType.Exclude<Temp>());
 
-            RequireForUpdate(m_VehicleQuery);
-            RequireForUpdate(m_CitizenQuery);
         }
 
         protected override void OnDestroy()
@@ -76,6 +74,7 @@ namespace StuckEntityCleaner.Systems
             if (settings == null)
             {
                 Mod.log.Warn("Stuck Entity Cleaner settings are not available");
+                m_ForceCleanRequested = false;
                 return;
             }
 
@@ -86,6 +85,7 @@ namespace StuckEntityCleaner.Systems
             {
                 if (settings.DebugLogs)
                     Mod.log.Info("Stuck Entity Cleaner is disabled by settings");
+                m_ForceCleanRequested = false;
                 return;
             }
 
