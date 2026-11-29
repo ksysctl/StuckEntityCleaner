@@ -22,6 +22,12 @@ All cleanup options are enabled by default:
 - **Clean now**: Requests an immediate cleanup pass.
 - **Enable debug logs**: Adds settings-state, stuck-detection, and cleanup entries to the mod log. Disabled by default.
 
+**Enable cleaner** is the master switch. When it is off, no automatic or manual cleanup runs, and the entity-type options below it are ignored. For example:
+
+- If **Enable cleaner** is on but all entity-type options are off, cleanup is enabled but no entities are cleaned.
+- If **Enable cleaner** is off but **Clean vehicles** is on, vehicles are not cleaned.
+- If **Clean vehicles** is on, stuck vehicles are cleaned only when **Enable cleaner** is also on.
+
 ## How it works
 
 The ECS system runs in the game simulation update phase. It caches separate queries for vehicles and citizens, and each eligible entity receives a `StuckTracker` component that stores its last position and stationary strike count.
