@@ -84,7 +84,7 @@ namespace StuckEntityCleaner.Systems
         {
             m_ForceCleanRequested = true;
             if (ModSettings.Current != null && ModSettings.Current.DebugLogs)
-                Mod.log.Debug("Stuck Entity Cleaner force-clean requested");
+                Mod.log.Info("Stuck Entity Cleaner force-clean requested");
         }
 
         /// <summary>
@@ -101,12 +101,12 @@ namespace StuckEntityCleaner.Systems
             }
 
             if (settings.DebugLogs)
-                Mod.log.Debug($"Stuck Entity Cleaner settings loaded: EnableCleaner={settings.EnableCleaner}, CleanVehicles={settings.CleanVehicles}, CleanHearses={settings.CleanHearses}, CleanCitizens={settings.CleanCitizens}");
+                Mod.log.Info($"Stuck Entity Cleaner settings loaded: EnableCleaner={settings.EnableCleaner}, CleanVehicles={settings.CleanVehicles}, CleanHearses={settings.CleanHearses}, CleanCitizens={settings.CleanCitizens}");
 
             if (!settings.EnableCleaner)
             {
                 if (settings.DebugLogs)
-                    Mod.log.Debug("Stuck Entity Cleaner is disabled by settings");
+                    Mod.log.Info("Stuck Entity Cleaner is disabled by settings");
                 m_ForceCleanRequested = false;
                 return;
             }
@@ -171,7 +171,7 @@ namespace StuckEntityCleaner.Systems
                             string reason = orphanedAttachment
                                 ? "orphaned attachment"
                                 : hasFailedPath ? "failed or obsolete path" : "stationary threshold";
-                            Mod.log.Debug($"Stuck {entityType} detected: Entity={entity.Index}, Reason={reason}, StuckCount={tracker.StuckCount}");
+                            Mod.log.Info($"Stuck {entityType} detected: Entity={entity.Index}, Reason={reason}, StuckCount={tracker.StuckCount}");
                         }
 
                         // Deleted is an engine-owned cleanup signal; this mod never destroys entities directly.
@@ -179,9 +179,9 @@ namespace StuckEntityCleaner.Systems
                         int deletedTrailers = MarkAttachedTrailersDeleted(entity, trailers);
                         if (settings.DebugLogs)
                         {
-                            Mod.log.Debug($"Stuck { (isHearse ? "hearse" : "vehicle") } cleaned: Entity={entity.Index}");
+                            Mod.log.Info($"Stuck { (isHearse ? "hearse" : "vehicle") } cleaned: Entity={entity.Index}");
                             if (deletedTrailers > 0)
-                                Mod.log.Debug($"Attached trailers cleaned: Parent={entity.Index}, Count={deletedTrailers}");
+                                Mod.log.Info($"Attached trailers cleaned: Parent={entity.Index}, Count={deletedTrailers}");
                         }
                     }
                 }
@@ -220,11 +220,11 @@ namespace StuckEntityCleaner.Systems
                     if (stuckInTransport || (forceClean && tracker.StuckCount >= StuckThreshold))
                     {
                         if (settings.DebugLogs)
-                            Mod.log.Debug($"Stuck citizen detected: Entity={entity.Index}, StuckCount={tracker.StuckCount}, CurrentTransport={stuckInTransport}");
+                            Mod.log.Info($"Stuck citizen detected: Entity={entity.Index}, StuckCount={tracker.StuckCount}, CurrentTransport={stuckInTransport}");
 
                         MarkDeleted(entity);
                         if (settings.DebugLogs)
-                            Mod.log.Debug($"Stuck citizen cleaned: Entity={entity.Index}");
+                            Mod.log.Info($"Stuck citizen cleaned: Entity={entity.Index}");
                     }
                 }
             }

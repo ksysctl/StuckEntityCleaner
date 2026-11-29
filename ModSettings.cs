@@ -57,7 +57,7 @@ namespace StuckEntityCleaner
             set
             {
                 if (Current != null && Current.DebugLogs)
-                    Mod.log.Debug("Manual cleanup requested");
+                    Mod.log.Info("Manual cleanup requested");
                 // Notify the ECS system; the cleanup itself runs on the next simulation update.
                 ForceClean();
             }
