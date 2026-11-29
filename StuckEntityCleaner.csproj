@@ -70,4 +70,8 @@
 		<None Include="$(ModTargetsFile)" Link="Properties\Mod.targets" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<Compile Remove="Tests/**/*.cs" />
+	</ItemGroup>
+
 </Project>

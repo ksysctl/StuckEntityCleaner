@@ -20,6 +20,7 @@ All cleanup options are enabled by default:
 - **Clean hearses**: Allows stuck hearses to be cleaned.
 - **Clean citizens**: Allows stuck citizens to be cleaned.
 - **Clean now**: Requests an immediate cleanup pass.
+- **Enable debug logs**: Adds settings-state, stuck-detection, and cleanup entries to the mod log. Disabled by default.
 
 ## How it works
 

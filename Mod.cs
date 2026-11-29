@@ -25,6 +25,12 @@ namespace StuckEntityCleaner
             GameManager.instance.localizationManager.AddSource("en-US", new LocaleEN(m_Settings));
             GameManager.instance.localizationManager.AddSource("es-ES", new LocaleES(m_Settings));
             AssetDatabase.global.LoadSettings(nameof(StuckEntityCleaner), m_Settings, new ModSettings(this));
+
+            // Verify settings are present after loading; debug details are opt-in through DebugLogs.
+            if (ModSettings.Current == null)
+                log.Warn("Stuck Entity Cleaner settings were not loaded");
+            else if (ModSettings.Current.DebugLogs)
+                log.Info($"Stuck Entity Cleaner settings loaded; cleaner enabled={ModSettings.Current.EnableCleaner}");
         }
 
         public void OnDispose()

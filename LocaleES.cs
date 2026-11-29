@@ -39,6 +39,9 @@ namespace StuckEntityCleaner
                 { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanCitizens)), "Limpiar ciudadanos" },
                 { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanCitizens)), "Permite limpiar a los ciudadanos atascados." },
 
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.DebugLogs)), "Activar registros de depuración" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.DebugLogs)), "Escribe detalles de detección, ajustes y limpieza de entidades atascadas en el registro del mod." },
+
                 { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanNow)), "Limpiar ahora" },
                 { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanNow)), "Solicita una limpieza de inmediato." },
             };

@@ -66,21 +66,36 @@ namespace StuckEntityCleaner.Systems
         public void ForceClean()
         {
             m_ForceCleanRequested = true;
+            if (ModSettings.Current != null && ModSettings.Current.DebugLogs)
+                Mod.log.Info("Stuck Entity Cleaner force-clean requested");
         }
 
         protected override void OnUpdate()
         {
             ModSettings settings = ModSettings.Current;
-            if (settings != null && !settings.EnableCleaner)
+            if (settings == null)
+            {
+                Mod.log.Warn("Stuck Entity Cleaner settings are not available");
                 return;
+            }
+
+            if (settings.DebugLogs)
+                Mod.log.Info($"Stuck Entity Cleaner settings loaded: EnableCleaner={settings.EnableCleaner}, CleanVehicles={settings.CleanVehicles}, CleanHearses={settings.CleanHearses}, CleanCitizens={settings.CleanCitizens}");
+
+            if (!settings.EnableCleaner)
+            {
+                if (settings.DebugLogs)
+                    Mod.log.Info("Stuck Entity Cleaner is disabled by settings");
+                return;
+            }
 
             bool forceClean = m_ForceCleanRequested;
             m_ForceCleanRequested = false;
 
-            if (settings == null || settings.CleanVehicles || settings.CleanHearses)
+            if (settings.CleanVehicles || settings.CleanHearses)
                 ProcessVehicleQuery(forceClean, settings);
-            if (settings == null || settings.CleanCitizens)
-                ProcessCitizenQuery(forceClean);
+            if (settings.CleanCitizens)
+                ProcessCitizenQuery(forceClean, settings);
         }
 
         private void ProcessVehicleQuery(bool forceClean, ModSettings settings)
@@ -96,27 +111,32 @@ namespace StuckEntityCleaner.Systems
 
                     Transform transform = EntityManager.GetComponentData<Transform>(entity);
                     StuckTracker tracker = GetOrInitializeTracker(entity, transform.m_Position);
-
-                    if (math.distancesq(tracker.LastPosition, transform.m_Position) < 0.25f)
-                        tracker.StuckCount++;
-                    else
-                        tracker.StuckCount = 0;
-
-                    tracker.LastPosition = transform.m_Position;
+                    StuckTracker.Update(ref tracker, transform.m_Position, 0.25f);
 
                     PathOwner pathOwner = EntityManager.GetComponentData<PathOwner>(entity);
                     PathFlags failedFlags = PathFlags.Failed | PathFlags.Obsolete;
                     bool hasFailedPath = (pathOwner.m_State & failedFlags) != 0;
                     bool isHearse = EntityManager.HasComponent<Hearse>(entity);
-                    if (settings != null && ((isHearse && !settings.CleanHearses) ||
-                        (!isHearse && !settings.CleanVehicles)))
+                    if ((isHearse && !settings.CleanHearses) ||
+                        (!isHearse && !settings.CleanVehicles))
                         continue;
                     bool eligible = hasFailedPath || tracker.StuckCount >= StuckThreshold;
 
                     EntityManager.SetComponentData(entity, tracker);
 
-                    if ((eligible && (forceClean || !isHearse)) || (isHearse && eligible))
+                    if (eligible)
+                    {
+                        if (settings.DebugLogs)
+                        {
+                            string entityType = isHearse ? "hearse" : "vehicle";
+                            string reason = hasFailedPath ? "failed or obsolete path" : "stationary threshold";
+                            Mod.log.Info($"Stuck {entityType} detected: Entity={entity.Index}, Reason={reason}, StuckCount={tracker.StuckCount}");
+                        }
+
                         MarkDeleted(entity);
+                        if (settings.DebugLogs)
+                            Mod.log.Info($"Stuck { (isHearse ? "hearse" : "vehicle") } cleaned: Entity={entity.Index}");
+                    }
                 }
             }
             finally
@@ -125,7 +145,7 @@ namespace StuckEntityCleaner.Systems
             }
         }
 
-        private void ProcessCitizenQuery(bool forceClean)
+        private void ProcessCitizenQuery(bool forceClean, ModSettings settings)
         {
             NativeArray<Entity> entities = m_CitizenQuery.ToEntityArray(Allocator.Temp);
             try
@@ -138,20 +158,21 @@ namespace StuckEntityCleaner.Systems
 
                     Transform transform = EntityManager.GetComponentData<Transform>(entity);
                     StuckTracker tracker = GetOrInitializeTracker(entity, transform.m_Position);
-
-                    if (math.distancesq(tracker.LastPosition, transform.m_Position) < 0.25f)
-                        tracker.StuckCount++;
-                    else
-                        tracker.StuckCount = 0;
-
-                    tracker.LastPosition = transform.m_Position;
+                    StuckTracker.Update(ref tracker, transform.m_Position, 0.25f);
                     EntityManager.SetComponentData(entity, tracker);
 
                     bool stuckInTransport = EntityManager.HasComponent<CurrentTransport>(entity)
                         && tracker.StuckCount >= StuckThreshold;
 
                     if (stuckInTransport || (forceClean && tracker.StuckCount >= StuckThreshold))
+                    {
+                        if (settings.DebugLogs)
+                            Mod.log.Info($"Stuck citizen detected: Entity={entity.Index}, StuckCount={tracker.StuckCount}, CurrentTransport={stuckInTransport}");
+
                         MarkDeleted(entity);
+                        if (settings.DebugLogs)
+                            Mod.log.Info($"Stuck citizen cleaned: Entity={entity.Index}");
+                    }
                 }
             }
             finally

@@ -39,6 +39,9 @@ namespace StuckEntityCleaner
                 { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanCitizens)), "Clean citizens" },
                 { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanCitizens)), "Allow cleanup of stuck citizens." },
 
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.DebugLogs)), "Enable debug logs" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.DebugLogs)), "Write stuck-entity detection, settings, and cleanup details to the mod log." },
+
                 { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanNow)), "Clean now" },
                 { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanNow)), "Immediately request a cleanup pass." },
             };

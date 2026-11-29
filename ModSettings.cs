@@ -37,6 +37,9 @@ namespace StuckEntityCleaner
         [SettingsUISection(kSection, kGeneralGroup)]
         public bool CleanCitizens { get; set; }
 
+        [SettingsUISection(kSection, kGeneralGroup)]
+        public bool DebugLogs { get; set; }
+
         [SettingsUIButton]
         [SettingsUISection(kSection, kActionsGroup)]
         public bool CleanNow
@@ -65,6 +68,7 @@ namespace StuckEntityCleaner
             CleanVehicles = true;
             CleanHearses = true;
             CleanCitizens = true;
+            DebugLogs = false;
         }
     }
 }
