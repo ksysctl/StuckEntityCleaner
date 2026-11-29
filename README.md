@@ -156,3 +156,12 @@ Build the mod in Release configuration:
 ```powershell
 dotnet build -c Release
 ```
+
+## Mod Store Media
+
+Placeholder artwork is included under `Properties/`; replace these files before publishing:
+
+- `Properties/Thumbnail.png`
+- `Properties/Screenshots/Placeholder-Settings.png`
+- `Properties/Screenshots/Placeholder-Cleanup.png`
+- `Properties/Screenshots/Placeholder-Logs.png`
