@@ -17,9 +17,11 @@ namespace StuckEntityCleaner.Systems
     /// </summary>
     public partial class StuckEntityCleanerSystem : GameSystemBase
     {
+        // Requires 8 consecutive stationary checks; each game-simulation check is 512 frames.
         private const int StuckThreshold = 8;
 
         private EntityQuery m_VehicleQuery;
+        private EntityQuery m_TrailerQuery;
         private EntityQuery m_CitizenQuery;
         private bool m_ForceCleanRequested;
 
@@ -36,6 +38,14 @@ namespace StuckEntityCleaner.Systems
                 ComponentType.ReadOnly<Vehicle>(),
                 ComponentType.ReadOnly<PathOwner>(),
                 ComponentType.ReadOnly<Transform>(),
+                ComponentType.Exclude<Deleted>(),
+                ComponentType.Exclude<Temp>(),
+                ComponentType.Exclude<ParkedCar>(),
+                ComponentType.Exclude<ParkedTrain>());
+
+            m_TrailerQuery = GetEntityQuery(
+                ComponentType.ReadOnly<CarTrailer>(),
+                ComponentType.ReadOnly<Attached>(),
                 ComponentType.Exclude<Deleted>(),
                 ComponentType.Exclude<Temp>(),
                 ComponentType.Exclude<ParkedCar>(),
@@ -74,7 +84,7 @@ namespace StuckEntityCleaner.Systems
         {
             m_ForceCleanRequested = true;
             if (ModSettings.Current != null && ModSettings.Current.DebugLogs)
-                Mod.log.Info("Stuck Entity Cleaner force-clean requested");
+                Mod.log.Debug("Stuck Entity Cleaner force-clean requested");
         }
 
         /// <summary>
@@ -91,12 +101,12 @@ namespace StuckEntityCleaner.Systems
             }
 
             if (settings.DebugLogs)
-                Mod.log.Info($"Stuck Entity Cleaner settings loaded: EnableCleaner={settings.EnableCleaner}, CleanVehicles={settings.CleanVehicles}, CleanHearses={settings.CleanHearses}, CleanCitizens={settings.CleanCitizens}");
+                Mod.log.Debug($"Stuck Entity Cleaner settings loaded: EnableCleaner={settings.EnableCleaner}, CleanVehicles={settings.CleanVehicles}, CleanHearses={settings.CleanHearses}, CleanCitizens={settings.CleanCitizens}");
 
             if (!settings.EnableCleaner)
             {
                 if (settings.DebugLogs)
-                    Mod.log.Info("Stuck Entity Cleaner is disabled by settings");
+                    Mod.log.Debug("Stuck Entity Cleaner is disabled by settings");
                 m_ForceCleanRequested = false;
                 return;
             }
@@ -116,8 +126,10 @@ namespace StuckEntityCleaner.Systems
         private void ProcessVehicleQuery(bool forceClean, ModSettings settings)
         {
             NativeArray<Entity> entities = m_VehicleQuery.ToEntityArray(Allocator.Temp);
+            NativeArray<Entity> trailers = default;
             try
             {
+                trailers = m_TrailerQuery.ToEntityArray(Allocator.Temp);
                 for (int i = 0; i < entities.Length; i++)
                 {
                     Entity entity = entities[i];
@@ -146,13 +158,18 @@ namespace StuckEntityCleaner.Systems
                         {
                             string entityType = isHearse ? "hearse" : "vehicle";
                             string reason = hasFailedPath ? "failed or obsolete path" : "stationary threshold";
-                            Mod.log.Info($"Stuck {entityType} detected: Entity={entity.Index}, Reason={reason}, StuckCount={tracker.StuckCount}");
+                            Mod.log.Debug($"Stuck {entityType} detected: Entity={entity.Index}, Reason={reason}, StuckCount={tracker.StuckCount}");
                         }
 
                         // Deleted is an engine-owned cleanup signal; this mod never destroys entities directly.
                         MarkDeleted(entity);
+                        int deletedTrailers = MarkAttachedTrailersDeleted(entity, trailers);
                         if (settings.DebugLogs)
-                            Mod.log.Info($"Stuck { (isHearse ? "hearse" : "vehicle") } cleaned: Entity={entity.Index}");
+                        {
+                            Mod.log.Debug($"Stuck { (isHearse ? "hearse" : "vehicle") } cleaned: Entity={entity.Index}");
+                            if (deletedTrailers > 0)
+                                Mod.log.Debug($"Attached trailers cleaned: Parent={entity.Index}, Count={deletedTrailers}");
+                        }
                     }
                 }
             }
@@ -160,6 +177,8 @@ namespace StuckEntityCleaner.Systems
             {
                 // Temporary native allocations must be released even if component access throws.
                 entities.Dispose();
+                if (trailers.IsCreated)
+                    trailers.Dispose();
             }
         }
 
@@ -188,11 +207,11 @@ namespace StuckEntityCleaner.Systems
                     if (stuckInTransport || (forceClean && tracker.StuckCount >= StuckThreshold))
                     {
                         if (settings.DebugLogs)
-                            Mod.log.Info($"Stuck citizen detected: Entity={entity.Index}, StuckCount={tracker.StuckCount}, CurrentTransport={stuckInTransport}");
+                            Mod.log.Debug($"Stuck citizen detected: Entity={entity.Index}, StuckCount={tracker.StuckCount}, CurrentTransport={stuckInTransport}");
 
                         MarkDeleted(entity);
                         if (settings.DebugLogs)
-                            Mod.log.Info($"Stuck citizen cleaned: Entity={entity.Index}");
+                            Mod.log.Debug($"Stuck citizen cleaned: Entity={entity.Index}");
                     }
                 }
             }
@@ -227,6 +246,29 @@ namespace StuckEntityCleaner.Systems
         {
             if (!EntityManager.HasComponent<Deleted>(entity))
                 EntityManager.AddComponent<Deleted>(entity);
+        }
+
+        /// <summary>
+        /// Marks trailer entities attached to a cleaned vehicle for engine cleanup.
+        /// </summary>
+        private int MarkAttachedTrailersDeleted(Entity parent, NativeArray<Entity> trailers)
+        {
+            int deletedCount = 0;
+            for (int i = 0; i < trailers.Length; i++)
+            {
+                Entity trailer = trailers[i];
+                if (!EntityManager.Exists(trailer) || EntityManager.HasComponent<Deleted>(trailer))
+                    continue;
+
+                Attached attached = EntityManager.GetComponentData<Attached>(trailer);
+                if (attached.m_Parent != parent)
+                    continue;
+
+                MarkDeleted(trailer);
+                deletedCount++;
+            }
+
+            return deletedCount;
         }
     }
 }

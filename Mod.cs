@@ -38,7 +38,7 @@ namespace StuckEntityCleaner
             if (ModSettings.Current == null)
                 log.Warn("Stuck Entity Cleaner settings were not loaded");
             else if (ModSettings.Current.DebugLogs)
-                log.Info($"Stuck Entity Cleaner settings loaded; cleaner enabled={ModSettings.Current.EnableCleaner}");
+                log.Debug($"Stuck Entity Cleaner settings loaded; cleaner enabled={ModSettings.Current.EnableCleaner}");
         }
 
         /// <summary>

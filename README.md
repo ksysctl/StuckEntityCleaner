@@ -30,7 +30,7 @@ All cleanup options are enabled by default:
 
 ## How it works
 
-The ECS system runs in the game simulation update phase. It caches separate queries for vehicles and citizens, and each eligible entity receives a `StuckTracker` component that stores its last position and stationary strike count.
+The ECS system runs in the game simulation update phase. It caches separate queries for vehicles and citizens, and each eligible entity receives a `StuckTracker` component that stores its last position and stationary strike count. The system checks every 512 game-simulation frames; an entity reaches the stationary threshold after 8 consecutive checks without significant movement (about 4,096 game-simulation frames). This is a frame count, not a fixed duration in seconds, so elapsed real time depends on simulation speed. Vehicles and hearses with failed or obsolete paths can be cleaned immediately without waiting for the stationary threshold.
 
 Cleanup is performed by adding `Game.Common.Deleted` to an eligible entity. The mod does not call `EntityManager.DestroyEntity()` directly.
 
