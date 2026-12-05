@@ -7,8 +7,8 @@ Stuck Entity Cleaner is a Cities: Skylines II mod that periodically detects and 
 - Detects vehicles and hearses with failed or obsolete paths.
 - Tracks stationary entities and cleans them after repeated updates without significant movement.
 - Detects citizens stuck in transport for too long.
-- Marks attached trailers for cleanup when their parent is missing or already marked for cleanup.
-- Excludes deleted entities, temporary entities, parked cars, and parked trains.
+- Marks trailers and child vehicles linked by `Attached` or `Owner` for cleanup with a stuck truck or vehicle.
+- Cleans orphaned trailer entities and trailer-prefab props across trailer types, not only box trailers: missing or deleted explicit parents and unlinked `CarTrailer` entities are cleaned, while vehicle-backed trailers without an explicit relationship are left alone. Deleted and temporary entities are excluded. Parked cars and trains remain excluded from general vehicle cleanup.
 - Provides English and Spanish localization.
 - Includes a manual **Clean now** action in the mod settings.
 
@@ -31,11 +31,11 @@ All cleanup options are enabled by default:
 
 ## How it works
 
-The ECS system runs in the game simulation update phase. It caches separate queries for vehicles, attached trailers, and citizens, and each eligible entity receives a `StuckTracker` component that stores its last position and stationary strike count. The system checks every 512 game-simulation frames; an entity reaches the stationary threshold after 8 consecutive checks without significant movement (about 4,096 game-simulation frames). This is a frame count, not a fixed duration in seconds, so elapsed real time depends on simulation speed. Vehicles and hearses with failed or obsolete paths can be cleaned immediately without waiting for the stationary threshold.
+The ECS system runs in the game simulation update phase. It caches separate queries for vehicles, attached or owner-linked trailers and child vehicles, unlinked trailers, and citizens. Trailer linkage checks do not depend solely on the `CarTrailer` component, because some attached child vehicles may lack that marker. Each eligible vehicle or citizen receives a `StuckTracker` component that stores its last position and stationary strike count. The system checks every 512 game-simulation frames; an entity reaches the stationary threshold after 8 consecutive checks without significant movement (about 4,096 game-simulation frames). This is a frame count, not a fixed duration in seconds, so elapsed real time depends on simulation speed. Vehicles and hearses with failed or obsolete paths can be cleaned immediately without waiting for the stationary threshold.
 
 Cleanup is performed by adding `Game.Common.Deleted` to an eligible entity. The mod does not call `EntityManager.DestroyEntity()` directly.
 
-When vehicle or hearse cleanup is enabled, the vehicle pass also checks attached `CarTrailer` entities independently of the vehicle query. This catches trailers whose parent is already missing or marked `Deleted`, including trailers that do not match the main vehicle query.
+When a vehicle or hearse meets the stuck criteria, the system marks it and any trailer or child vehicle linked to it through `Attached` or `Owner`. A stuck vehicle without a trailer is still cleaned normally. The trailer pass removes orphaned entities across trailer types whose referenced parent is missing or marked `Deleted`, unlinked `CarTrailer` entities without a `Vehicle` component, and trailer-prefab props with no live vehicle parent. This is not restricted to box trailers. Vehicle-backed trailers without explicit relationship components are not assumed orphaned, protecting normal truck-and-trailer combinations. Parked cars and trains remain excluded from root vehicle cleanup.
 
 ## Workflow
 
@@ -131,6 +131,10 @@ classDiagram
     class StuckEntityCleanerSystem {
         -EntityQuery m_VehicleQuery
         -EntityQuery m_TrailerQuery
+        -EntityQuery m_OwnerTrailerQuery
+        -EntityQuery m_UnlinkedTrailerQuery
+        -EntityQuery m_AttachedVehicleQuery
+        -EntityQuery m_OwnerVehicleQuery
         -EntityQuery m_CitizenQuery
         -bool m_ForceCleanRequested
         +ForceClean()

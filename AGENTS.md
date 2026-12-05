@@ -4,7 +4,7 @@
 - **Project Name:** StuckEntityCleaner
 - **Target Game:** Cities: Skylines II (Unity 2022.3 LTS, Unity.Entities / DOTS)
 - **Tech Stack:** C# 10, .NET Standard 2.1, Colossal Order Modding SDK.
-- **Objective:** Periodically detect and safely remove stuck citizens, vehicles, and hearses that lack valid paths or have been stationary for too long.
+- **Objective:** Periodically detect and safely remove stuck citizens, vehicles, and hearses that lack valid paths or have been stationary for too long, including orphaned trailers and linked child vehicles.
 
 ## Execution Policy (Autonomous)
 - **Do not ask for user confirmation** before creating, modifying, or deleting template boilerplate files (`Setting.cs`, `Settings.cs`, `Mod.cs`) within this repository.
@@ -23,7 +23,8 @@
 1. **Safe Entity Deletion:** NEVER call `EntityManager.DestroyEntity()`. Always mark entities for safe engine cleanup by adding the `Game.Common.Deleted` component (`EntityManager.AddComponent<Game.Common.Deleted>(entity)`).
 2. **Stuck Detection Heuristics:**
    - **Vehicles & Hearses:** Query `Game.Vehicles.Vehicle` + `Game.Pathfind.PathOwner`. Look for entities with `PathFlags.Failed` or `PathFlags.Obsolete` that persist, or use a lightweight tracking component (`StuckTrackerComponent : IComponentData`) storing last position (`Unity.Mathematics.float3`) and stuck counter.
-   - **Citizens:** Query `Game.Citizens.Citizen` + `Game.Common.Target` without valid movement or stuck in `CurrentTransport` for excessive ticks.
+   - **Citizens:** Query `Game.Citizens.Citizen` + `Unity.Transforms.Transform` and clean stationary entities stuck in `CurrentTransport` for excessive ticks.
+   - **Trailers:** Clean orphaned or unlinked trailer entities and trailer-prefab props across trailer types; do not assume vehicle-backed trailers are orphaned without explicit missing/deleted link evidence.
    - **Exclusions:** Always exclude `Game.Common.Deleted`, `Game.Tools.Temp`, and `Game.Vehicles.ParkedVehicle` (never delete parked cars!).
 3. **ECS Performance:**
    - Cache all `EntityQuery` objects in `OnCreate()`. **Zero heap allocations** inside `OnUpdate()`.
@@ -52,6 +53,6 @@
 - **Scope:** `Components/StuckTracker.cs`, `Systems/StuckEntityCleanerSystem.cs`
 - **Responsibilities:**
   - Define a lightweight `IComponentData` struct (`StuckTracker`) to track entity position (`float3 LastPosition`) and stationary strike counts (`int StuckCount`).
-  - Implement `StuckEntityCleanerSystem : GameSystemBase` to evaluate vehicles, hearses (`Game.Vehicles.Hearse`), and citizens, adding `Game.Common.Deleted` when thresholds are exceeded.
+  - Implement `StuckEntityCleanerSystem : GameSystemBase` to evaluate vehicles, hearses (`Game.Vehicles.Hearse`), citizens, linked child vehicles, and orphaned trailers across trailer types, adding `Game.Common.Deleted` when thresholds or orphan conditions are exceeded.
   - Provide a public `ForceClean()` method callable from `ModSettings` when the user clicks "Clean Now".
 - **Boundary:** Do not handle file I/O or UI registration directly.

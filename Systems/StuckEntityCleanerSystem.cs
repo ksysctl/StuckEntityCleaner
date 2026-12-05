@@ -1,12 +1,16 @@
+using System;
+using System.Collections.Generic;
 using StuckEntityCleaner.Components;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Game;
+using Game.Buildings;
 using Game.Citizens;
 using Game.Common;
 using Game.Objects;
 using Game.Pathfind;
+using Game.Prefabs;
 using Game.Tools;
 using Game.Vehicles;
 
@@ -22,7 +26,15 @@ namespace StuckEntityCleaner.Systems
 
         private EntityQuery m_VehicleQuery;
         private EntityQuery m_TrailerQuery;
+        private EntityQuery m_OwnerTrailerQuery;
+        private EntityQuery m_UnlinkedTrailerQuery;
+        private EntityQuery m_VehicleTrailerQuery;
+        private EntityQuery m_AttachedVehicleQuery;
+        private EntityQuery m_OwnerVehicleQuery;
+        private EntityQuery m_TrailerPropQuery;
         private EntityQuery m_CitizenQuery;
+        private PrefabSystem m_PrefabSystem;
+        private readonly Dictionary<Entity, bool> m_TrailerPrefabCache = new Dictionary<Entity, bool>();
         private bool m_ForceCleanRequested;
 
         /// <summary>
@@ -33,6 +45,7 @@ namespace StuckEntityCleaner.Systems
             base.OnCreate();
 
             ModSettings.ForceCleanRequested += ForceClean;
+            m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
 
             m_VehicleQuery = GetEntityQuery(
                 ComponentType.ReadOnly<Vehicle>(),
@@ -47,13 +60,52 @@ namespace StuckEntityCleaner.Systems
                 ComponentType.ReadOnly<CarTrailer>(),
                 ComponentType.ReadOnly<Attached>(),
                 ComponentType.Exclude<Deleted>(),
-                ComponentType.Exclude<Temp>(),
-                ComponentType.Exclude<ParkedCar>(),
-                ComponentType.Exclude<ParkedTrain>());
+                ComponentType.Exclude<Temp>());
+
+            m_OwnerTrailerQuery = GetEntityQuery(
+                ComponentType.ReadOnly<CarTrailer>(),
+                ComponentType.ReadOnly<Owner>(),
+                ComponentType.Exclude<Deleted>(),
+                ComponentType.Exclude<Temp>());
+
+            m_UnlinkedTrailerQuery = GetEntityQuery(
+                ComponentType.ReadOnly<CarTrailer>(),
+                ComponentType.Exclude<Vehicle>(),
+                ComponentType.Exclude<Attached>(),
+                ComponentType.Exclude<Owner>(),
+                ComponentType.Exclude<Deleted>(),
+                ComponentType.Exclude<Temp>());
+
+            m_VehicleTrailerQuery = GetEntityQuery(
+                ComponentType.ReadOnly<CarTrailer>(),
+                ComponentType.ReadOnly<Vehicle>(),
+                ComponentType.Exclude<Deleted>(),
+                ComponentType.Exclude<Temp>());
+
+            m_AttachedVehicleQuery = GetEntityQuery(
+                ComponentType.ReadOnly<Vehicle>(),
+                ComponentType.ReadOnly<Attached>(),
+                ComponentType.Exclude<Deleted>(),
+                ComponentType.Exclude<Temp>());
+
+            m_OwnerVehicleQuery = GetEntityQuery(
+                ComponentType.ReadOnly<Vehicle>(),
+                ComponentType.ReadOnly<Owner>(),
+                ComponentType.Exclude<Deleted>(),
+                ComponentType.Exclude<Temp>());
+
+            m_TrailerPropQuery = GetEntityQuery(
+                ComponentType.ReadOnly<PrefabRef>(),
+                ComponentType.ReadOnly<Transform>(),
+                ComponentType.Exclude<Vehicle>(),
+                ComponentType.Exclude<Building>(),
+                ComponentType.Exclude<Game.Net.Node>(),
+                ComponentType.Exclude<Game.Net.Edge>(),
+                ComponentType.Exclude<Deleted>(),
+                ComponentType.Exclude<Temp>());
 
             m_CitizenQuery = GetEntityQuery(
                 ComponentType.ReadOnly<Citizen>(),
-                ComponentType.ReadOnly<Target>(),
                 ComponentType.ReadOnly<Transform>(),
                 ComponentType.Exclude<Deleted>(),
                 ComponentType.Exclude<Temp>());
@@ -66,6 +118,7 @@ namespace StuckEntityCleaner.Systems
         protected override void OnDestroy()
         {
             ModSettings.ForceCleanRequested -= ForceClean;
+            m_TrailerPrefabCache.Clear();
             base.OnDestroy();
         }
 
@@ -100,9 +153,6 @@ namespace StuckEntityCleaner.Systems
                 return;
             }
 
-            if (settings.DebugLogs)
-                Mod.log.Info($"Stuck Entity Cleaner settings loaded: EnableCleaner={settings.EnableCleaner}, CleanVehicles={settings.CleanVehicles}, CleanHearses={settings.CleanHearses}, CleanCitizens={settings.CleanCitizens}");
-
             if (!settings.EnableCleaner)
             {
                 if (settings.DebugLogs)
@@ -114,8 +164,40 @@ namespace StuckEntityCleaner.Systems
             bool forceClean = m_ForceCleanRequested;
             m_ForceCleanRequested = false;
 
+            if (settings.DebugLogs)
+            {
+                string vehicleQuery = settings.CleanVehicles || settings.CleanHearses
+                    ? m_VehicleQuery.CalculateEntityCount().ToString()
+                    : "disabled";
+                string trailerQuery = settings.CleanVehicles || settings.CleanHearses
+                    ? m_TrailerQuery.CalculateEntityCount().ToString()
+                    : "disabled";
+                string ownerTrailerQuery = settings.CleanVehicles || settings.CleanHearses
+                    ? m_OwnerTrailerQuery.CalculateEntityCount().ToString()
+                    : "disabled";
+                string unlinkedTrailerQuery = settings.CleanVehicles || settings.CleanHearses
+                    ? m_UnlinkedTrailerQuery.CalculateEntityCount().ToString()
+                    : "disabled";
+                string vehicleTrailerQuery = settings.CleanVehicles || settings.CleanHearses
+                    ? m_VehicleTrailerQuery.CalculateEntityCount().ToString()
+                    : "disabled";
+                string attachedVehicleQuery = settings.CleanVehicles || settings.CleanHearses
+                    ? m_AttachedVehicleQuery.CalculateEntityCount().ToString()
+                    : "disabled";
+                string ownerVehicleQuery = settings.CleanVehicles || settings.CleanHearses
+                    ? m_OwnerVehicleQuery.CalculateEntityCount().ToString()
+                    : "disabled";
+                string citizenQuery = settings.CleanCitizens
+                    ? m_CitizenQuery.CalculateEntityCount().ToString()
+                    : "disabled";
+                Mod.log.Info($"Stuck Entity Cleaner scan started: EnableCleaner={settings.EnableCleaner}, CleanVehicles={settings.CleanVehicles}, CleanHearses={settings.CleanHearses}, CleanCitizens={settings.CleanCitizens}, VehicleQueryMatches={vehicleQuery}, AttachedTrailerQueryMatches={trailerQuery}, OwnerTrailerQueryMatches={ownerTrailerQuery}, UnlinkedTrailerQueryMatches={unlinkedTrailerQuery}, VehicleTrailerQueryMatches={vehicleTrailerQuery}, AttachedVehicleQueryMatches={attachedVehicleQuery}, OwnerVehicleQueryMatches={ownerVehicleQuery}, CitizenQueryMatches={citizenQuery}, ForceClean={forceClean}");
+            }
+
             if (settings.CleanVehicles || settings.CleanHearses)
+            {
                 ProcessVehicleQuery(forceClean, settings);
+                ProcessTrailerPropQuery(settings);
+            }
             if (settings.CleanCitizens)
                 ProcessCitizenQuery(forceClean, settings);
         }
@@ -127,9 +209,17 @@ namespace StuckEntityCleaner.Systems
         {
             NativeArray<Entity> entities = m_VehicleQuery.ToEntityArray(Allocator.Temp);
             NativeArray<Entity> trailers = default;
+            NativeArray<Entity> ownerTrailers = default;
+            NativeArray<Entity> unlinkedTrailers = default;
+            NativeArray<Entity> attachedVehicles = default;
+            NativeArray<Entity> ownerVehicles = default;
             try
             {
                 trailers = m_TrailerQuery.ToEntityArray(Allocator.Temp);
+                ownerTrailers = m_OwnerTrailerQuery.ToEntityArray(Allocator.Temp);
+                unlinkedTrailers = m_UnlinkedTrailerQuery.ToEntityArray(Allocator.Temp);
+                attachedVehicles = m_AttachedVehicleQuery.ToEntityArray(Allocator.Temp);
+                ownerVehicles = m_OwnerVehicleQuery.ToEntityArray(Allocator.Temp);
                 for (int i = 0; i < entities.Length; i++)
                 {
                     Entity entity = entities[i];
@@ -155,7 +245,7 @@ namespace StuckEntityCleaner.Systems
                     PathOwner pathOwner = EntityManager.GetComponentData<PathOwner>(entity);
                     PathFlags failedFlags = PathFlags.Failed | PathFlags.Obsolete;
                     bool hasFailedPath = (pathOwner.m_State & failedFlags) != 0;
-                    bool isHearse = EntityManager.HasComponent<Hearse>(entity);
+                    bool isHearse = EntityManager.HasComponent<Game.Vehicles.Hearse>(entity);
                     if ((isHearse && !settings.CleanHearses) ||
                         (!isHearse && !settings.CleanVehicles))
                         continue;
@@ -176,7 +266,10 @@ namespace StuckEntityCleaner.Systems
 
                         // Deleted is an engine-owned cleanup signal; this mod never destroys entities directly.
                         MarkDeleted(entity);
-                        int deletedTrailers = MarkAttachedTrailersDeleted(entity, trailers);
+                        int deletedTrailers = MarkAttachedTrailersDeleted(entity, trailers)
+                            + MarkOwnedTrailersDeleted(entity, ownerTrailers)
+                            + MarkAttachedTrailersDeleted(entity, attachedVehicles)
+                            + MarkOwnedTrailersDeleted(entity, ownerVehicles);
                         if (settings.DebugLogs)
                         {
                             Mod.log.Info($"Stuck { (isHearse ? "hearse" : "vehicle") } cleaned: Entity={entity.Index}");
@@ -186,7 +279,9 @@ namespace StuckEntityCleaner.Systems
                     }
                 }
 
-                int orphanedTrailers = MarkOrphanedTrailersDeleted(trailers);
+                int orphanedTrailers = MarkOrphanedTrailersDeleted(trailers)
+                    + MarkOrphanedOwnerTrailersDeleted(ownerTrailers)
+                    + MarkUnlinkedTrailersDeleted(unlinkedTrailers);
                 if (settings.DebugLogs && orphanedTrailers > 0)
                     Mod.log.Info($"Orphaned trailers cleaned: Count={orphanedTrailers}");
             }
@@ -196,6 +291,14 @@ namespace StuckEntityCleaner.Systems
                 entities.Dispose();
                 if (trailers.IsCreated)
                     trailers.Dispose();
+                if (ownerTrailers.IsCreated)
+                    ownerTrailers.Dispose();
+                if (unlinkedTrailers.IsCreated)
+                    unlinkedTrailers.Dispose();
+                if (attachedVehicles.IsCreated)
+                    attachedVehicles.Dispose();
+                if (ownerVehicles.IsCreated)
+                    ownerVehicles.Dispose();
             }
         }
 
@@ -239,6 +342,85 @@ namespace StuckEntityCleaner.Systems
         }
 
         /// <summary>
+        /// Removes trailer-prefab props that have no live vehicle parent.
+        /// </summary>
+        private void ProcessTrailerPropQuery(ModSettings settings)
+        {
+            NativeArray<Entity> entities = m_TrailerPropQuery.ToEntityArray(Allocator.Temp);
+            int trailerPrefabMatches = 0;
+            int orphanedPropsCleaned = 0;
+            try
+            {
+                for (int i = 0; i < entities.Length; i++)
+                {
+                    Entity entity = entities[i];
+                    if (!EntityManager.Exists(entity) || EntityManager.HasComponent<Deleted>(entity))
+                        continue;
+
+                    PrefabRef prefabRef = EntityManager.GetComponentData<PrefabRef>(entity);
+                    if (!EntityManager.Exists(prefabRef.m_Prefab) || !IsTrailerPrefab(prefabRef.m_Prefab))
+                        continue;
+
+                    trailerPrefabMatches++;
+                    if (HasLiveVehicleParent(entity))
+                        continue;
+
+                    MarkDeleted(entity);
+                    orphanedPropsCleaned++;
+                    if (settings.DebugLogs)
+                        Mod.log.Info($"Orphaned trailer prop cleaned: Entity={entity.Index}");
+                }
+            }
+            finally
+            {
+                entities.Dispose();
+            }
+
+            if (settings.DebugLogs)
+                Mod.log.Info($"Trailer prop scan: TrailerPrefabMatches={trailerPrefabMatches}, OrphanedTrailerPropsCleaned={orphanedPropsCleaned}");
+        }
+
+        /// <summary>
+        /// Returns whether an entity's attachment or owner points to a live vehicle.
+        /// </summary>
+        private bool HasLiveVehicleParent(Entity entity)
+        {
+            if (EntityManager.HasComponent<Attached>(entity))
+            {
+                Attached attached = EntityManager.GetComponentData<Attached>(entity);
+                if (EntityManager.Exists(attached.m_Parent)
+                    && EntityManager.HasComponent<Vehicle>(attached.m_Parent)
+                    && !EntityManager.HasComponent<Deleted>(attached.m_Parent))
+                    return true;
+            }
+
+            if (EntityManager.HasComponent<Owner>(entity))
+            {
+                Owner owner = EntityManager.GetComponentData<Owner>(entity);
+                if (EntityManager.Exists(owner.m_Owner)
+                    && EntityManager.HasComponent<Vehicle>(owner.m_Owner)
+                    && !EntityManager.HasComponent<Deleted>(owner.m_Owner))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Checks and caches whether a prefab name identifies a trailer.
+        /// </summary>
+        private bool IsTrailerPrefab(Entity prefab)
+        {
+            if (m_TrailerPrefabCache.TryGetValue(prefab, out bool isTrailer))
+                return isTrailer;
+
+            string prefabName = m_PrefabSystem.GetPrefabName(prefab);
+            isTrailer = TrailerCleanupPolicy.IsTrailerPrefabName(prefabName);
+            m_TrailerPrefabCache.Add(prefab, isTrailer);
+            return isTrailer;
+        }
+
+        /// <summary>
         /// Returns an existing position tracker or creates one at the entity's current position.
         /// </summary>
         private StuckTracker GetOrInitializeTracker(Entity entity, float3 position)
@@ -278,7 +460,30 @@ namespace StuckEntityCleaner.Systems
                     continue;
 
                 Attached attached = EntityManager.GetComponentData<Attached>(trailer);
-                if (attached.m_Parent != parent)
+                if (!TrailerCleanupPolicy.IsLinkedToParent(parent, attached.m_Parent, Entity.Null))
+                    continue;
+
+                MarkDeleted(trailer);
+                deletedCount++;
+            }
+
+            return deletedCount;
+        }
+
+        /// <summary>
+        /// Marks owner-linked trailers for cleanup when their vehicle is marked for cleanup.
+        /// </summary>
+        private int MarkOwnedTrailersDeleted(Entity parent, NativeArray<Entity> trailers)
+        {
+            int deletedCount = 0;
+            for (int i = 0; i < trailers.Length; i++)
+            {
+                Entity trailer = trailers[i];
+                if (!EntityManager.Exists(trailer) || EntityManager.HasComponent<Deleted>(trailer))
+                    continue;
+
+                Owner owner = EntityManager.GetComponentData<Owner>(trailer);
+                if (!TrailerCleanupPolicy.IsLinkedToParent(parent, Entity.Null, owner.m_Owner))
                     continue;
 
                 MarkDeleted(trailer);
@@ -299,6 +504,50 @@ namespace StuckEntityCleaner.Systems
                 Entity trailer = trailers[i];
                 if (MarkOrphanedTrailerForDeletion(EntityManager, trailer))
                     deletedCount++;
+            }
+
+            return deletedCount;
+        }
+
+        /// <summary>
+        /// Marks owner-linked trailers for cleanup when their owner is missing or already scheduled for cleanup.
+        /// </summary>
+        private int MarkOrphanedOwnerTrailersDeleted(NativeArray<Entity> trailers)
+        {
+            int deletedCount = 0;
+            for (int i = 0; i < trailers.Length; i++)
+            {
+                Entity trailer = trailers[i];
+                if (!EntityManager.Exists(trailer) || EntityManager.HasComponent<Deleted>(trailer))
+                    continue;
+
+                Owner owner = EntityManager.GetComponentData<Owner>(trailer);
+                bool ownerExists = EntityManager.Exists(owner.m_Owner);
+                bool ownerDeleted = ownerExists && EntityManager.HasComponent<Deleted>(owner.m_Owner);
+                if (!TrailerCleanupPolicy.IsOrphaned(ownerExists, ownerDeleted))
+                    continue;
+
+                MarkDeleted(trailer);
+                deletedCount++;
+            }
+
+            return deletedCount;
+        }
+
+        /// <summary>
+        /// Marks trailer entities with no vehicle or parent link for engine cleanup.
+        /// </summary>
+        private int MarkUnlinkedTrailersDeleted(NativeArray<Entity> trailers)
+        {
+            int deletedCount = 0;
+            for (int i = 0; i < trailers.Length; i++)
+            {
+                Entity trailer = trailers[i];
+                if (!EntityManager.Exists(trailer) || EntityManager.HasComponent<Deleted>(trailer))
+                    continue;
+
+                MarkDeleted(trailer);
+                deletedCount++;
             }
 
             return deletedCount;
