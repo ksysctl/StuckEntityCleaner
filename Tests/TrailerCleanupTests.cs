@@ -21,6 +21,34 @@ namespace StuckEntityCleaner.Tests
             Assert.Equal(expected, TrailerCleanupPolicy.IsOrphaned(parentExists, parentDeleted));
         }
 
+        [Theory]
+        [InlineData(true, true, false, false, false, false, true)]
+        [InlineData(true, true, false, true, true, false, true)]
+        [InlineData(true, true, false, true, false, false, false)]
+        [InlineData(true, true, false, false, false, true, false)]
+        [InlineData(true, true, true, false, false, false, false)]
+        [InlineData(false, true, false, false, false, false, false)]
+        [InlineData(true, false, false, false, false, false, false)]
+        public void IsOrphanedVehicleTrailer_RequiresTrailerPrefabAndMissingParent(
+            bool hasTrailerPrefabData,
+            bool hasController,
+            bool isWorkVehicle,
+            bool controllerExists,
+            bool controllerDeleted,
+            bool hasLiveParentLink,
+            bool expected)
+        {
+            Assert.Equal(
+                expected,
+                TrailerCleanupPolicy.IsOrphanedVehicleTrailer(
+                    hasTrailerPrefabData,
+                    hasController,
+                    isWorkVehicle,
+                    controllerExists,
+                    controllerDeleted,
+                    hasLiveParentLink));
+        }
+
         [Fact]
         public void IsLinkedToParent_MatchesAttachedOrOwnerRelationship()
         {

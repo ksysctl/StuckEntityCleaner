@@ -17,6 +17,31 @@ namespace StuckEntityCleaner.Systems
         }
 
         /// <summary>
+        /// Determines whether a vehicle-backed trailer has no live parent relationship.
+        /// </summary>
+        /// <param name="hasTrailerPrefabData">Whether the referenced prefab is a trailer prefab.</param>
+        /// <param name="hasController">Whether the trailer has a controller component.</param>
+        /// <param name="isWorkVehicle">Whether the entity is a self-propelled work vehicle.</param>
+        /// <param name="controllerExists">Whether the controller reference points to an existing entity.</param>
+        /// <param name="controllerDeleted">Whether the referenced controller is scheduled for cleanup.</param>
+        /// <param name="hasLiveParentLink">Whether an attached or owner link points to a live entity.</param>
+        /// <returns><see langword="true"/> when the trailer is structurally orphaned.</returns>
+        internal static bool IsOrphanedVehicleTrailer(
+            bool hasTrailerPrefabData,
+            bool hasController,
+            bool isWorkVehicle,
+            bool controllerExists,
+            bool controllerDeleted,
+            bool hasLiveParentLink)
+        {
+            return hasTrailerPrefabData
+                && hasController
+                && !isWorkVehicle
+                && !hasLiveParentLink
+                && IsOrphaned(controllerExists, controllerDeleted);
+        }
+
+        /// <summary>
         /// Determines whether an attached or owner-linked trailer belongs to a vehicle being cleaned.
         /// </summary>
         /// <param name="parent">The vehicle scheduled for cleanup.</param>
