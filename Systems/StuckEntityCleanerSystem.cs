@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Security;
+using System.Text;
 using StuckEntityCleaner.Components;
 using Unity.Collections;
 using Unity.Entities;
@@ -12,6 +15,7 @@ using Game.Objects;
 using Game.Pathfind;
 using Game.Prefabs;
 using Game.Tools;
+using Game.UI.InGame;
 using Game.Vehicles;
 
 namespace StuckEntityCleaner.Systems
@@ -34,6 +38,8 @@ namespace StuckEntityCleaner.Systems
         private EntityQuery m_TrailerPropQuery;
         private EntityQuery m_CitizenQuery;
         private PrefabSystem m_PrefabSystem;
+        private ToolSystem m_ToolSystem;
+        private SelectedInfoUISystem m_SelectedInfoUISystem;
         private readonly Dictionary<Entity, bool> m_TrailerPrefabCache = new Dictionary<Entity, bool>();
         private bool m_ForceCleanRequested;
 
@@ -45,7 +51,10 @@ namespace StuckEntityCleaner.Systems
             base.OnCreate();
 
             ModSettings.ForceCleanRequested += ForceClean;
+            ModSettings.CaptureSelectedObjectRequested += CaptureSelectedObject;
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
+            m_SelectedInfoUISystem = World.GetOrCreateSystemManaged<SelectedInfoUISystem>();
 
             m_VehicleQuery = GetEntityQuery(
                 ComponentType.ReadOnly<Vehicle>(),
@@ -118,6 +127,7 @@ namespace StuckEntityCleaner.Systems
         protected override void OnDestroy()
         {
             ModSettings.ForceCleanRequested -= ForceClean;
+            ModSettings.CaptureSelectedObjectRequested -= CaptureSelectedObject;
             m_TrailerPrefabCache.Clear();
             base.OnDestroy();
         }
@@ -138,6 +148,29 @@ namespace StuckEntityCleaner.Systems
             m_ForceCleanRequested = true;
             if (ModSettings.Current != null && ModSettings.Current.DebugLogs)
                 Mod.log.Info("Stuck Entity Cleaner force-clean requested");
+        }
+
+        /// <summary>
+        /// Arms a one-shot dump for the next newly selected in-game entity.
+        /// </summary>
+        public void CaptureSelectedObject()
+        {
+            if (ModSettings.Current == null || !ModSettings.Current.DebugLogs)
+            {
+                Mod.log.Warn("Entity diagnostic requires Debug logs to be enabled");
+                return;
+            }
+
+            Entity infoSelected = m_SelectedInfoUISystem.selectedEntity;
+            Entity toolSelected = m_ToolSystem.selected;
+            Entity selected = EntityManager.Exists(infoSelected) ? infoSelected : toolSelected;
+            if (selected == Entity.Null || !EntityManager.Exists(selected))
+            {
+                Mod.log.Warn("Entity diagnostic requested, but there is no valid selected object. Select an object first and try again.");
+                return;
+            }
+
+            ExportSelectedObject(selected, infoSelected, toolSelected);
         }
 
         /// <summary>
@@ -200,6 +233,155 @@ namespace StuckEntityCleaner.Systems
             }
             if (settings.CleanCitizens)
                 ProcessCitizenQuery(forceClean, settings);
+        }
+
+        private void ExportSelectedObject(Entity entity, Entity infoSelected, Entity toolSelected)
+        {
+            string desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            if (string.IsNullOrWhiteSpace(desktopPath))
+            {
+                Mod.log.Error("Could not export entity diagnostic: the Desktop folder could not be resolved.");
+                return;
+            }
+
+            StringBuilder output = new StringBuilder(2048);
+            output.AppendLine("Stuck Entity Cleaner temporary entity diagnostic");
+            output.AppendLine($"Captured: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            output.AppendLine($"SelectedInfoUISystem entity: {infoSelected.Index}:{infoSelected.Version}");
+            output.AppendLine($"ToolSystem entity: {toolSelected.Index}:{toolSelected.Version}");
+            AppendEntityDetails(output, "Selected entity", entity);
+
+            if (EntityManager.HasComponent<Attached>(entity))
+            {
+                Attached attached = EntityManager.GetComponentData<Attached>(entity);
+                AppendEntityDetails(output, "Attached parent", attached.m_Parent);
+            }
+
+            if (EntityManager.HasComponent<Owner>(entity))
+            {
+                Owner owner = EntityManager.GetComponentData<Owner>(entity);
+                AppendEntityDetails(output, "Owner", owner.m_Owner);
+            }
+
+            string fileName = $"StuckEntityCleaner-Entity-{entity.Index}-{DateTime.Now:yyyyMMdd-HHmmss}.txt";
+            string filePath = Path.Combine(desktopPath, fileName);
+            try
+            {
+                File.WriteAllText(filePath, output.ToString());
+                Mod.log.Info($"Entity diagnostic exported: {filePath}");
+            }
+            catch (IOException exception)
+            {
+                Mod.log.Error($"Could not write entity diagnostic to '{filePath}': {exception}");
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                Mod.log.Error($"Could not write entity diagnostic to '{filePath}': {exception}");
+            }
+            catch (ArgumentException exception)
+            {
+                Mod.log.Error($"Could not write entity diagnostic to '{filePath}': {exception}");
+            }
+            catch (NotSupportedException exception)
+            {
+                Mod.log.Error($"Could not write entity diagnostic to '{filePath}': {exception}");
+            }
+            catch (SecurityException exception)
+            {
+                Mod.log.Error($"Could not write entity diagnostic to '{filePath}': {exception}");
+            }
+        }
+
+        private void AppendEntityDetails(StringBuilder output, string label, Entity entity)
+        {
+            output.AppendLine();
+            output.AppendLine($"[{label}]");
+            output.AppendLine($"Entity: {entity.Index}:{entity.Version}");
+            output.AppendLine($"Exists: {EntityManager.Exists(entity)}");
+
+            if (!EntityManager.Exists(entity))
+                return;
+
+            NativeArray<ComponentType> componentTypes = EntityManager.GetComponentTypes(entity, Allocator.Temp);
+            try
+            {
+                output.AppendLine("Components:");
+                for (int i = 0; i < componentTypes.Length; i++)
+                    output.AppendLine($"- {componentTypes[i].GetManagedType().FullName}");
+            }
+            finally
+            {
+                componentTypes.Dispose();
+            }
+
+            output.AppendLine($"Vehicle: {EntityManager.HasComponent<Vehicle>(entity)}");
+            output.AppendLine($"CarTrailer: {EntityManager.HasComponent<CarTrailer>(entity)}");
+            output.AppendLine($"Deleted: {EntityManager.HasComponent<Deleted>(entity)}");
+            output.AppendLine($"Temp: {EntityManager.HasComponent<Temp>(entity)}");
+
+            if (EntityManager.HasComponent<PrefabRef>(entity))
+            {
+                PrefabRef prefabRef = EntityManager.GetComponentData<PrefabRef>(entity);
+                string prefabName = EntityManager.Exists(prefabRef.m_Prefab)
+                    ? m_PrefabSystem.GetPrefabName(prefabRef.m_Prefab)
+                    : "<missing prefab>";
+                output.AppendLine($"Prefab: {prefabName} ({prefabRef.m_Prefab.Index}:{prefabRef.m_Prefab.Version})");
+            }
+
+            if (EntityManager.HasComponent<Attached>(entity))
+            {
+                Attached attached = EntityManager.GetComponentData<Attached>(entity);
+                output.AppendLine($"Attached parent: {attached.m_Parent.Index}:{attached.m_Parent.Version}");
+            }
+
+            if (EntityManager.HasComponent<Owner>(entity))
+            {
+                Owner owner = EntityManager.GetComponentData<Owner>(entity);
+                output.AppendLine($"Owner: {owner.m_Owner.Index}:{owner.m_Owner.Version}");
+            }
+
+            if (EntityManager.HasComponent<Controller>(entity))
+            {
+                Controller controller = EntityManager.GetComponentData<Controller>(entity);
+                AppendEntityReference(output, "Controller.m_Controller", controller.m_Controller);
+            }
+
+            if (EntityManager.HasComponent<CarTrailerLane>(entity))
+            {
+                CarTrailerLane trailerLane = EntityManager.GetComponentData<CarTrailerLane>(entity);
+                output.AppendLine($"CarTrailerLane: Distance={trailerLane.m_Distance}, Duration={trailerLane.m_Duration}, CurvePosition={trailerLane.m_CurvePosition}, NextPosition={trailerLane.m_NextPosition}");
+                AppendEntityReference(output, "CarTrailerLane.m_Lane", trailerLane.m_Lane);
+                AppendEntityReference(output, "CarTrailerLane.m_NextLane", trailerLane.m_NextLane);
+            }
+
+            if (EntityManager.HasBuffer<Game.Objects.SubObject>(entity))
+            {
+                DynamicBuffer<Game.Objects.SubObject> subObjects = EntityManager.GetBuffer<Game.Objects.SubObject>(entity, true);
+                output.AppendLine($"SubObject buffer entries: {subObjects.Length}");
+                int entryCount = Math.Min(subObjects.Length, 64);
+                for (int i = 0; i < entryCount; i++)
+                    AppendEntityReference(output, $"SubObject[{i}].m_SubObject", subObjects[i].m_SubObject);
+                if (entryCount < subObjects.Length)
+                    output.AppendLine($"SubObject entries omitted: {subObjects.Length - entryCount}");
+            }
+        }
+
+        private void AppendEntityReference(StringBuilder output, string label, Entity entity)
+        {
+            bool exists = entity != Entity.Null && EntityManager.Exists(entity);
+            output.AppendLine($"{label}: {entity.Index}:{entity.Version}; Exists={exists}");
+            if (!exists)
+                return;
+
+            output.AppendLine($"  Vehicle={EntityManager.HasComponent<Vehicle>(entity)}, CarTrailer={EntityManager.HasComponent<CarTrailer>(entity)}, WorkVehicle={EntityManager.HasComponent<Game.Vehicles.WorkVehicle>(entity)}, Deleted={EntityManager.HasComponent<Deleted>(entity)}");
+            if (EntityManager.HasComponent<PrefabRef>(entity))
+            {
+                PrefabRef prefabRef = EntityManager.GetComponentData<PrefabRef>(entity);
+                string prefabName = EntityManager.Exists(prefabRef.m_Prefab)
+                    ? m_PrefabSystem.GetPrefabName(prefabRef.m_Prefab)
+                    : "<missing prefab>";
+                output.AppendLine($"  Prefab: {prefabName} ({prefabRef.m_Prefab.Index}:{prefabRef.m_Prefab.Version})");
+            }
         }
 
         /// <summary>

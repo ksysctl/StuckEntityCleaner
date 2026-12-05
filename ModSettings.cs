@@ -25,6 +25,7 @@ namespace StuckEntityCleaner
         }
 
         public static Action ForceCleanRequested;
+        public static Action CaptureSelectedObjectRequested;
         public static ModSettings Current { get; private set; }
 
         /// <summary>
@@ -61,6 +62,32 @@ namespace StuckEntityCleaner
                 // Notify the ECS system; the cleanup itself runs on the next simulation update.
                 ForceClean();
             }
+        }
+
+        [SettingsUIButton]
+        [SettingsUISection(kSection, kActionsGroup)]
+        [SettingsUIDisableByCondition(typeof(ModSettings), nameof(IsEntityDumpDisabled))]
+        public bool DumpSelectedObject
+        {
+            set
+            {
+                if (Current == null || !Current.DebugLogs)
+                {
+                    Mod.log.Warn("Entity diagnostic requires Debug logs to be enabled");
+                }
+                else if (CaptureSelectedObjectRequested != null)
+                    CaptureSelectedObjectRequested.Invoke();
+                else
+                    Mod.log.Warn("Object diagnostic requested, but no cleanup system is registered");
+            }
+        }
+
+        /// <summary>
+        /// Disables the temporary entity diagnostic while debug logging is off.
+        /// </summary>
+        public bool IsEntityDumpDisabled()
+        {
+            return !DebugLogs;
         }
 
         /// <summary>

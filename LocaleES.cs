@@ -50,6 +50,9 @@ namespace StuckEntityCleaner
 
                 { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanNow)), "Limpiar ahora" },
                 { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanNow)), "Solicita una limpieza de inmediato." },
+
+                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.DumpSelectedObject)), "DEBUG - Exportar objeto seleccionado" },
+                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.DumpSelectedObject)), "Activa los registros de depuración, selecciona un objeto en la ciudad y pulsa este botón para exportar su prefab, componentes y relaciones de remolque a un archivo de texto en el Escritorio." },
             };
         }
 
