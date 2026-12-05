@@ -37,128 +37,23 @@ Cleanup is performed by adding `Game.Common.Deleted` to an eligible entity. The 
 
 When a vehicle or hearse meets the stuck criteria, the system marks it and any trailer or child vehicle linked to it through `Attached` or `Owner`. A stuck vehicle without a trailer is still cleaned normally. The trailer pass removes orphaned entities across trailer types whose referenced parent is missing or marked `Deleted`, unlinked `CarTrailer` entities without a `Vehicle` component, and trailer-prefab props with no live vehicle parent. This is not restricted to box trailers. Vehicle-backed trailers without explicit relationship components are not assumed orphaned, protecting normal truck-and-trailer combinations. Parked cars and trains remain excluded from root vehicle cleanup.
 
-## Workflow
-
-### Mod lifecycle
-
-```mermaid
-flowchart LR
-    A[Game starts mod] --> B[Mod.OnLoad]
-    B --> C[Register StuckEntityCleanerSystem]
-    C --> D[Load and register settings]
-    D --> E[Register English localization]
-    D --> F[Register Spanish localization]
-    E --> G[Ready]
-    F --> G
-```
-
-### Simulation cleanup process
-
 The cleanup system performs a new pass every 512 game-simulation frames.
 
-```mermaid
-flowchart TD
-    A[Simulation update] --> B{Cleaner enabled?}
-    B -- No --> Z[Wait for next interval]
-    B -- Yes --> C{Manual clean requested?}
-    C -- Yes --> D[Enable force-clean flag]
-    C -- No --> E[Use automatic detection]
-    D --> F[Process vehicle and trailer queries]
-    E --> F
-    F --> G[Process citizen query]
-    G --> Z
+## Logs
+
+The mod uses the game's logger. On Windows, mod entries are available at:
+
+```text
+%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Logs\StuckEntityCleaner.Mod.log
 ```
 
-### Vehicle and hearse workflow
+The general game log, `Player.log`, is in:
 
-```mermaid
-flowchart TD
-    A[Get eligible vehicle entities] --> B{Deleted, Temp,<br/>or parked?}
-    B -- Yes --> Z[Skip entity]
-    B -- No --> C[Get Transform position]
-    C --> D{Tracker exists?}
-    D -- No --> E[Create tracker]
-    D -- Yes --> F[Update tracker]
-    E --> F
-    F --> G{Position moved<br/>less than 0.25 squared units?}
-    G -- Yes --> H[Increase StuckCount]
-    G -- No --> I[Reset StuckCount]
-    H --> J{Failed or obsolete path<br/>or stuck threshold reached?}
-    I --> J
-    J -- No --> Z
-    J -- Yes --> K{Entity is a hearse and<br/>hearse cleanup disabled?}
-    K -- Yes --> Z
-    K -- No --> L[Add Game.Common.Deleted]
+```text
+%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Player.log
 ```
 
-### Citizen workflow
-
-```mermaid
-flowchart TD
-    A[Get eligible citizen entities] --> B{Deleted or Temp?}
-    B -- Yes --> Z[Skip entity]
-    B -- No --> C[Get Transform position]
-    C --> D[Get or create StuckTracker]
-    D --> E{Position moved<br/>less than 0.25 squared units?}
-    E -- Yes --> F[Increase StuckCount]
-    E -- No --> G[Reset StuckCount]
-    F --> H{In CurrentTransport and<br/>threshold reached?}
-    G --> H
-    H -- Yes --> I[Add Game.Common.Deleted]
-    H -- No --> J{Manual clean and<br/>threshold reached?}
-    J -- Yes --> I
-    J -- No --> Z
-```
-
-### Main components
-
-```mermaid
-classDiagram
-    class Mod {
-        +OnLoad(UpdateSystem)
-        +OnDispose()
-    }
-
-    class ModSettings {
-        +bool EnableCleaner
-        +bool CleanVehicles
-        +bool CleanHearses
-        +bool CleanCitizens
-        +bool CleanNow
-        +ForceClean()
-    }
-
-    class StuckEntityCleanerSystem {
-        -EntityQuery m_VehicleQuery
-        -EntityQuery m_TrailerQuery
-        -EntityQuery m_OwnerTrailerQuery
-        -EntityQuery m_UnlinkedTrailerQuery
-        -EntityQuery m_AttachedVehicleQuery
-        -EntityQuery m_OwnerVehicleQuery
-        -EntityQuery m_CitizenQuery
-        -bool m_ForceCleanRequested
-        +ForceClean()
-        +GetUpdateInterval()
-    }
-
-    class StuckTracker {
-        +float3 LastPosition
-        +int StuckCount
-    }
-
-    class TrailerCleanupPolicy
-
-    class LocaleEN
-    class LocaleES
-
-    Mod --> ModSettings : creates and registers
-    Mod --> StuckEntityCleanerSystem : registers
-    Mod --> LocaleEN : registers
-    Mod --> LocaleES : registers
-    ModSettings --> StuckEntityCleanerSystem : requests manual cleanup
-    StuckEntityCleanerSystem --> StuckTracker : reads and updates
-    StuckEntityCleanerSystem --> TrailerCleanupPolicy : checks parent state
-```
+Enable **Debug logs** in the mod settings for detailed scan and cleanup messages. This option is off by default.
 
 ## Requirements
 
@@ -184,9 +79,9 @@ The Cobertura report is written under `Tests\TestResults`.
 
 ## Mod Store Media
 
-Placeholder artwork is included under `Properties/`; replace these files before publishing:
+The listing currently uses these media files:
 
 - `Properties/Thumbnail.png`
 - `Properties/Screenshots/Placeholder-Settings.png`
-- `Properties/Screenshots/Placeholder-Cleanup.png`
-- `Properties/Screenshots/Placeholder-Logs.png`
+
+A screenshot of the mod's settings page is appropriate; the mod has no separate in-game HUD. The other captures, `Placeholder-Cleanup.png` and `Placeholder-Logs.png`, are not currently listed in the publish configuration.

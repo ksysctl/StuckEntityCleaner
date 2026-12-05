@@ -4,18 +4,17 @@
 	<!--Name of the mod to display to players-->
 	<DisplayName Value="Stuck Entity Cleaner" />
 	<!--Short description of the mod-->
-	<ShortDescription Value="Automatically detects and safely cleans stuck citizens, vehicles, hearses, and orphaned trailers." />
+	<ShortDescription Value="Safely cleans stuck vehicles, hearses, citizens, and orphaned trailers." />
 	<!--Long description of the mod. Single line or multi line. Supports minimal markdown subset-->
 	<!--LongDescription Value="A lightweight QoL mod that clears traffic and simulation bottlenecks by safely removing stationary or path-failed entities." /-->
 	<LongDescription>
 A lightweight QoL mod that clears traffic and simulation bottlenecks by safely removing stationary or path-failed entities and cleaning orphaned trailers across vehicle types.
+Enable debug logging in the mod settings to help diagnose cleanup activity. Logs are written to the Cities: Skylines II log files.
 	</LongDescription>
 	<!--Thumbnail-->
 	<Thumbnail Value="Properties/Thumbnail.png" />
 	<!--Screenshot, can be set multiple times-->
 	<Screenshot Value="Properties/Screenshots/Placeholder-Settings.png" />
-	<Screenshot Value="Properties/Screenshots/Placeholder-Cleanup.png" />
-	<Screenshot Value="Properties/Screenshots/Placeholder-Logs.png" />
 	<!--Tag, can be set multiple times-->
 	<Tag Value="Gameplay" />
 	<Tag Value="Quality of Life" />
@@ -26,7 +25,7 @@ A lightweight QoL mod that clears traffic and simulation bottlenecks by safely r
 	<!--Version of the mod-->
 	<ModVersion Value="1.0.0" />
 	<!--Recommended version of the base game to use the mod-->
-	<GameVersion Value="1.0.*" />
+	<GameVersion Value="1.7.*" />
 	<!--Dependency for the mod, can be set multiple times-->
 	<Dependency Id="" />
 	<!--Required DLC, can be set multiple times. Supported values are "Landmark Buildings", "San Fransisco Set", "Beach Properties", "Urban Promenades", "Modern Architecture"-->
@@ -36,6 +35,7 @@ A lightweight QoL mod that clears traffic and simulation bottlenecks by safely r
 	<!--<ChangeLog>
 	</ChangeLog>-->
 	<!--External link, can be set multiple times. supported types are "discord", "github", "youtube", "twitch", "twitter", "x", "paypal", "patreon", "buymeacoffee", "kofi", "crowdin", "gitlab", "gofundme", "bluesky"-->
-	<!-- Replace this placeholder when the public repository URL is available. -->
-	<!--<ExternalLink Type="github" Url="https://github.com/OWNER/REPOSITORY" />-->
+	<ExternalLink Type="github" Url="https://github.com/ksysctl/StuckEntityCleaner" />
+	<!--Supported values Public, Private, Unlisted-->
+	<AccessLevel Value="Public" />
 </Publish>
