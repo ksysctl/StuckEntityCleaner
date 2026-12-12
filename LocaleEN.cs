@@ -51,8 +51,9 @@ namespace StuckEntityCleaner
                 { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.CleanNow)), "Clean now" },
                 { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.CleanNow)), "Immediately request a cleanup pass." },
 
-                { m_Settings.GetOptionLabelLocaleID(nameof(ModSettings.DumpSelectedObject)), "DEBUG - Export selected object" },
-                { m_Settings.GetOptionDescLocaleID(nameof(ModSettings.DumpSelectedObject)), "Enable Debug logs, select an object in the city, then click this button to export its prefab, components, and trailer relationships to a text file on your Desktop." },
+                { EntityDiagnosticLocaleKeys.SectionTitle, "Stuck Entity Cleaner (debug)" },
+                { EntityDiagnosticLocaleKeys.ExportButton, "Export object" },
+                { EntityDiagnosticLocaleKeys.ExportTooltip, "Export this object's prefab, components, and trailer relationships to a text file on your Desktop." },
             };
         }
 

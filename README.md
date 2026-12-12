@@ -22,7 +22,7 @@ All cleanup options are enabled by default:
 - **Clean citizens**: Allows stuck citizens to be cleaned.
 - **Clean now**: Requests an immediate cleanup pass.
 - **Enable debug logs**: Adds settings-state, stuck-detection, and cleanup entries to the mod log. Disabled by default.
-- **DEBUG - Export selected object**: Enabled only when debug logs are on. Exports the selected entity's prefab, components, and trailer relationships to the Desktop for diagnostics.
+- **Export object (debug)**: When debug logs are on, left-click any object in the city to open its info panel; a **Stuck Entity Cleaner (debug)** section with an **Export object** button appears there. It exports the object's prefab, components, and trailer relationships to a text file on the Desktop for diagnostics.
 
 **Enable cleaner** is the master switch. When it is off, no automatic or manual cleanup runs, and the entity-type options below it are ignored. For example:
 
