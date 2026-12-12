@@ -74,4 +74,9 @@
 		<Compile Remove="Tests/**/*.cs" />
 	</ItemGroup>
 
+	<!--UI module that adds the debug export button to the selected-object info panel; the game loads *.mjs from the mod folder-->
+	<ItemGroup>
+		<None Include="UI\StuckEntityCleaner.mjs" CopyToOutputDirectory="PreserveNewest" Link="StuckEntityCleaner.mjs" />
+	</ItemGroup>
+
 </Project>

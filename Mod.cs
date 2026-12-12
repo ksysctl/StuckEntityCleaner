@@ -26,6 +26,8 @@ namespace StuckEntityCleaner
             log.Info(nameof(OnLoad));
             // Run the cleanup pass only during game simulation updates.
             updateSystem.UpdateAt<StuckEntityCleanerSystem>(SystemUpdatePhase.GameSimulation);
+            // Debug export button shown in the selected-object info panel (rendered by UI/StuckEntityCleaner.mjs).
+            updateSystem.UpdateAt<EntityDiagnosticInfoSection>(SystemUpdatePhase.UIUpdate);
 
             if (GameManager.instance.modManager.TryGetExecutableAsset(this, out var asset))
                 log.Info($"Current mod asset at {asset.path}");
