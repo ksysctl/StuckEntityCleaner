@@ -60,3 +60,6 @@ desktop.ini
 *.bak
 *.pid
 *~
+
+# Test results and coverage output
+[Tt]est[Rr]esults/

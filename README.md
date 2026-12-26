@@ -10,6 +10,7 @@ Stuck Entity Cleaner is a Cities: Skylines II mod that periodically detects and 
 - Marks trailers and child vehicles linked by `Attached` or `Owner` for cleanup with a stuck truck or vehicle.
 - Cleans orphaned trailer entities and trailer-prefab props across trailer types, not only box trailers: missing or deleted explicit parents and unlinked `CarTrailer` entities are cleaned, while vehicle-backed trailers without an explicit relationship are left alone. Deleted and temporary entities are excluded. Parked cars and trains remain excluded from general vehicle cleanup.
 - Provides English and Spanish localization.
+- Cleans orphaned train units (`Vehicle` + `Train` + `Controller`) whose controller is null, missing, or deleted immediately, and units whose controller does not list them in its `LayoutElement` buffer (or is parked while they are not) after 2 consecutive scans. Deleting any vehicle also marks every unit in its `LayoutElement` buffer and every non-parked train unit whose `Controller` points at it. Parked trains are never touched by this rule.
 - Includes a manual **Clean now** action in the mod settings.
 
 ## Settings

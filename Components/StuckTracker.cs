@@ -19,6 +19,11 @@ namespace StuckEntityCleaner.Components
         public int StuckCount;
 
         /// <summary>
+        /// Counts consecutive scans in which a train unit's controller membership looked inconsistent.
+        /// </summary>
+        public int OrphanStrikes;
+
+        /// <summary>
         /// Updates a tracker from a current entity position.
         /// </summary>
         public static void Update(ref StuckTracker tracker, float3 currentPosition, float movementThresholdSquared)
