@@ -25,6 +25,7 @@ namespace StuckEntityCleaner.Systems
         private const int StuckThreshold = 8;
 
         private EntityQuery m_VehicleQuery;
+        private EntityQuery m_TrainUnitQuery;
         private EntityQuery m_TrailerQuery;
         private EntityQuery m_OwnerTrailerQuery;
         private EntityQuery m_UnlinkedTrailerQuery;
@@ -55,6 +56,15 @@ namespace StuckEntityCleaner.Systems
                 ComponentType.Exclude<Temp>(),
                 ComponentType.Exclude<ParkedCar>(),
                 ComponentType.Exclude<ParkedTrain>());
+
+            m_TrainUnitQuery = GetEntityQuery(
+                ComponentType.ReadOnly<Vehicle>(),
+                ComponentType.ReadOnly<Train>(),
+                ComponentType.ReadOnly<Controller>(),
+                ComponentType.Exclude<Deleted>(),
+                ComponentType.Exclude<Temp>(),
+                ComponentType.Exclude<ParkedTrain>(),
+                ComponentType.Exclude<ParkedCar>());
 
             m_TrailerQuery = GetEntityQuery(
                 ComponentType.ReadOnly<CarTrailer>(),
@@ -171,6 +181,9 @@ namespace StuckEntityCleaner.Systems
                 string vehicleQuery = settings.CleanVehicles || settings.CleanHearses
                     ? m_VehicleQuery.CalculateEntityCount().ToString()
                     : "disabled";
+                string trainUnitQuery = settings.CleanVehicles || settings.CleanHearses
+                    ? m_TrainUnitQuery.CalculateEntityCount().ToString()
+                    : "disabled";
                 string trailerQuery = settings.CleanVehicles || settings.CleanHearses
                     ? m_TrailerQuery.CalculateEntityCount().ToString()
                     : "disabled";
@@ -192,12 +205,14 @@ namespace StuckEntityCleaner.Systems
                 string citizenQuery = settings.CleanCitizens
                     ? m_CitizenQuery.CalculateEntityCount().ToString()
                     : "disabled";
-                Mod.log.Info($"Stuck Entity Cleaner scan started: EnableCleaner={settings.EnableCleaner}, CleanVehicles={settings.CleanVehicles}, CleanHearses={settings.CleanHearses}, CleanCitizens={settings.CleanCitizens}, VehicleQueryMatches={vehicleQuery}, AttachedTrailerQueryMatches={trailerQuery}, OwnerTrailerQueryMatches={ownerTrailerQuery}, UnlinkedTrailerQueryMatches={unlinkedTrailerQuery}, VehicleTrailerQueryMatches={vehicleTrailerQuery}, AttachedVehicleQueryMatches={attachedVehicleQuery}, OwnerVehicleQueryMatches={ownerVehicleQuery}, CitizenQueryMatches={citizenQuery}, ForceClean={forceClean}");
+                Mod.log.Info($"Stuck Entity Cleaner scan started: EnableCleaner={settings.EnableCleaner}, CleanVehicles={settings.CleanVehicles}, CleanHearses={settings.CleanHearses}, CleanCitizens={settings.CleanCitizens}, VehicleQueryMatches={vehicleQuery}, TrainUnitQueryMatches={trainUnitQuery}, AttachedTrailerQueryMatches={trailerQuery}, OwnerTrailerQueryMatches={ownerTrailerQuery}, UnlinkedTrailerQueryMatches={unlinkedTrailerQuery}, VehicleTrailerQueryMatches={vehicleTrailerQuery}, AttachedVehicleQueryMatches={attachedVehicleQuery}, OwnerVehicleQueryMatches={ownerVehicleQuery}, CitizenQueryMatches={citizenQuery}, ForceClean={forceClean}");
             }
 
             if (settings.CleanVehicles || settings.CleanHearses)
             {
                 ProcessVehicleQuery(forceClean, settings);
+                if (settings.CleanVehicles)
+                    ProcessTrainUnitQuery(settings);
                 ProcessTrailerPropQuery(settings);
             }
             if (settings.CleanCitizens)
@@ -205,7 +220,7 @@ namespace StuckEntityCleaner.Systems
         }
 
         /// <summary>
-        /// Processes eligible vehicles and hearses using failed paths and stationary strike counts.
+        /// Processes eligible vehicles and hearses using failed paths and stationary strike counts. Trains and boarding vehicles are excluded from the stationary rule.
         /// </summary>
         private void ProcessVehicleQuery(bool forceClean, ModSettings settings)
         {
@@ -216,6 +231,7 @@ namespace StuckEntityCleaner.Systems
             NativeArray<Entity> vehicleTrailers = default;
             NativeArray<Entity> attachedVehicles = default;
             NativeArray<Entity> ownerVehicles = default;
+            NativeArray<Entity> trainUnits = default;
             try
             {
                 trailers = m_TrailerQuery.ToEntityArray(Allocator.Temp);
@@ -224,6 +240,7 @@ namespace StuckEntityCleaner.Systems
                 vehicleTrailers = m_VehicleTrailerQuery.ToEntityArray(Allocator.Temp);
                 attachedVehicles = m_AttachedVehicleQuery.ToEntityArray(Allocator.Temp);
                 ownerVehicles = m_OwnerVehicleQuery.ToEntityArray(Allocator.Temp);
+                trainUnits = m_TrainUnitQuery.ToEntityArray(Allocator.Temp);
                 for (int i = 0; i < entities.Length; i++)
                 {
                     Entity entity = entities[i];
@@ -253,7 +270,14 @@ namespace StuckEntityCleaner.Systems
                     if ((isHearse && !settings.CleanHearses) ||
                         (!isHearse && !settings.CleanVehicles))
                         continue;
-                    bool eligible = orphanedAttachment || hasFailedPath || tracker.StuckCount >= StuckThreshold;
+                    bool isTrain = EntityManager.HasComponent<Train>(entity);
+                    bool isBoarding = IsBoarding(entity);
+                    // Loading vehicles are legitimately stationary; do not accumulate strikes while boarding.
+                    if (isBoarding)
+                        tracker.StuckCount = 0;
+                    VehicleStuckReason stuckReason = VehicleStuckPolicy.Evaluate(
+                        orphanedAttachment, hasFailedPath, isTrain, isBoarding, tracker.StuckCount, StuckThreshold);
+                    bool eligible = stuckReason != VehicleStuckReason.None;
 
                     EntityManager.SetComponentData(entity, tracker);
 
@@ -261,16 +285,18 @@ namespace StuckEntityCleaner.Systems
                     {
                         if (settings.DebugLogs)
                         {
-                            string entityType = isHearse ? "hearse" : "vehicle";
-                            string reason = orphanedAttachment
-                                ? "orphaned attachment"
-                                : hasFailedPath ? "failed or obsolete path" : "stationary threshold";
-                            Mod.log.Info($"Stuck {entityType} detected: Entity={entity.Index}, Reason={reason}, StuckCount={tracker.StuckCount}");
+                            string entityType = isHearse ? "hearse" : isTrain ? "train" : "vehicle";
+                            string reason = VehicleStuckPolicy.Describe(stuckReason);
+                            string prefabName = EntityManager.HasComponent<PrefabRef>(entity)
+                                ? m_PrefabSystem.GetPrefabName(EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab)
+                                : "unknown";
+                            Mod.log.Info($"Stuck {entityType} detected: Entity={entity.Index}, Prefab={prefabName}, Reason={reason}, StuckCount={tracker.StuckCount}");
                         }
 
                         // Deleted is an engine-owned cleanup signal; this mod never destroys entities directly.
                         MarkDeleted(entity);
-                        int deletedTrailers = MarkAttachedTrailersDeleted(entity, trailers)
+                        int deletedTrailers = MarkLinkedUnitsDeleted(entity, trainUnits)
+                            + MarkAttachedTrailersDeleted(entity, trailers)
                             + MarkOwnedTrailersDeleted(entity, ownerTrailers)
                             + MarkAttachedTrailersDeleted(entity, attachedVehicles)
                             + MarkOwnedTrailersDeleted(entity, ownerVehicles);
@@ -306,6 +332,154 @@ namespace StuckEntityCleaner.Systems
                     attachedVehicles.Dispose();
                 if (ownerVehicles.IsCreated)
                     ownerVehicles.Dispose();
+                if (trainUnits.IsCreated)
+                    trainUnits.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Returns whether the vehicle is currently boarding passengers or loading cargo.
+        /// </summary>
+        private bool IsBoarding(Entity entity)
+        {
+            if (EntityManager.HasComponent<Game.Vehicles.CargoTransport>(entity)
+                && (EntityManager.GetComponentData<Game.Vehicles.CargoTransport>(entity).m_State & CargoTransportFlags.Boarding) != 0)
+                return true;
+            return EntityManager.HasComponent<Game.Vehicles.PublicTransport>(entity)
+                && (EntityManager.GetComponentData<Game.Vehicles.PublicTransport>(entity).m_State & PublicTransportFlags.Boarding) != 0;
+        }
+
+        /// <summary>
+        /// Marks train units whose controller is missing, deleted, or does not list them as a member.
+        /// </summary>
+        private void ProcessTrainUnitQuery(ModSettings settings)
+        {
+            NativeArray<Entity> entities = m_TrainUnitQuery.ToEntityArray(Allocator.Temp);
+            int cleaned = 0;
+            try
+            {
+                for (int i = 0; i < entities.Length; i++)
+                {
+                    Entity entity = entities[i];
+                    if (!EntityManager.Exists(entity) || EntityManager.HasComponent<Deleted>(entity))
+                        continue;
+
+                    Entity controllerEntity = EntityManager.GetComponentData<Controller>(entity).m_Controller;
+                    bool controllerExists = controllerEntity != Entity.Null && EntityManager.Exists(controllerEntity);
+                    bool controllerDeleted = controllerExists && EntityManager.HasComponent<Deleted>(controllerEntity);
+                    bool controllerIsSelf = controllerEntity == entity;
+
+                    bool mismatch = false;
+                    if (controllerExists && !controllerDeleted && !controllerIsSelf)
+                    {
+                        bool hasLayout = EntityManager.HasBuffer<LayoutElement>(controllerEntity);
+                        bool contains = hasLayout && LayoutContains(controllerEntity, entity);
+                        bool controllerParked = EntityManager.HasComponent<ParkedTrain>(controllerEntity);
+                        mismatch = TrainCleanupPolicy.IsMembershipMismatch(hasLayout, contains, controllerParked, false);
+                    }
+
+                    Transform transform = EntityManager.GetComponentData<Transform>(entity);
+                    StuckTracker tracker = GetOrInitializeTracker(entity, transform.m_Position);
+                    int strikes = tracker.OrphanStrikes;
+                    bool orphan = TrainCleanupPolicy.Evaluate(controllerExists, controllerDeleted, controllerIsSelf, mismatch, ref strikes);
+                    if (strikes != tracker.OrphanStrikes)
+                    {
+                        tracker.OrphanStrikes = strikes;
+                        EntityManager.SetComponentData(entity, tracker);
+                    }
+
+                    if (!orphan)
+                        continue;
+
+                    MarkDeleted(entity);
+                    int units = MarkLinkedUnitsDeleted(entity, entities);
+                    cleaned += 1 + units;
+                    if (settings.DebugLogs)
+                        Mod.log.Info($"Orphaned train unit cleaned: Entity={entity.Index}, Controller={controllerEntity.Index}, ControllerExists={controllerExists}, LayoutUnits={units}");
+                }
+            }
+            finally
+            {
+                entities.Dispose();
+            }
+
+            if (settings.DebugLogs)
+                Mod.log.Info($"Train unit scan: OrphanedTrainUnitsCleaned={cleaned}");
+        }
+
+        /// <summary>
+        /// Returns whether a controller's LayoutElement buffer lists a unit.
+        /// </summary>
+        private bool LayoutContains(Entity controller, Entity unit)
+        {
+            DynamicBuffer<LayoutElement> layout = EntityManager.GetBuffer<LayoutElement>(controller, true);
+            for (int i = 0; i < layout.Length; i++)
+            {
+                if (layout[i].m_Vehicle == unit)
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Cascades cleanup to units listed in the parent's LayoutElement buffer and to units whose
+        /// Controller points at the parent, so a deleted lead never leaves orphaned units behind.
+        /// </summary>
+        private int MarkLinkedUnitsDeleted(Entity parent, NativeArray<Entity> trainUnits)
+        {
+            int count = MarkLayoutUnitsDeleted(parent);
+            for (int i = 0; i < trainUnits.Length; i++)
+            {
+                Entity unit = trainUnits[i];
+                if (!EntityManager.Exists(unit) || EntityManager.HasComponent<Deleted>(unit)
+                    || EntityManager.HasComponent<ParkedTrain>(unit) || EntityManager.HasComponent<ParkedCar>(unit))
+                    continue;
+
+                Entity controller = EntityManager.GetComponentData<Controller>(unit).m_Controller;
+                if (!TrainCleanupPolicy.IsControlledBy(parent, unit, controller))
+                    continue;
+
+                MarkDeleted(unit);
+                count++;
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// Marks every unit in a vehicle's LayoutElement buffer for cleanup, skipping itself and dead entities.
+        /// </summary>
+        /// <returns>The number of units newly marked.</returns>
+        private int MarkLayoutUnitsDeleted(Entity lead)
+        {
+            if (!EntityManager.HasBuffer<LayoutElement>(lead))
+                return 0;
+
+            // Copy first: adding Deleted is a structural change that invalidates buffer access.
+            DynamicBuffer<LayoutElement> layout = EntityManager.GetBuffer<LayoutElement>(lead, true);
+            NativeList<Entity> units = new NativeList<Entity>(layout.Length, Allocator.Temp);
+            try
+            {
+                for (int i = 0; i < layout.Length; i++)
+                    units.Add(layout[i].m_Vehicle);
+
+                int count = 0;
+                for (int i = 0; i < units.Length; i++)
+                {
+                    Entity unit = units[i];
+                    if (unit == lead || unit == Entity.Null || !EntityManager.Exists(unit) || EntityManager.HasComponent<Deleted>(unit))
+                        continue;
+
+                    MarkDeleted(unit);
+                    count++;
+                }
+
+                return count;
+            }
+            finally
+            {
+                units.Dispose();
             }
         }
 

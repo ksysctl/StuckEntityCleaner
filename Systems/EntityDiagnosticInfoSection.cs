@@ -215,6 +215,10 @@ namespace StuckEntityCleaner.Systems
             {
                 Controller controller = EntityManager.GetComponentData<Controller>(entity);
                 AppendEntityReference(output, "Controller.m_Controller", controller.m_Controller);
+                if (controller.m_Controller != entity
+                    && controller.m_Controller != Entity.Null
+                    && EntityManager.Exists(controller.m_Controller))
+                    AppendLayout(output, "Controller.LayoutElement", controller.m_Controller);
             }
 
             if (EntityManager.HasComponent<CarTrailerLane>(entity))
@@ -224,6 +228,8 @@ namespace StuckEntityCleaner.Systems
                 AppendEntityReference(output, "CarTrailerLane.m_Lane", trailerLane.m_Lane);
                 AppendEntityReference(output, "CarTrailerLane.m_NextLane", trailerLane.m_NextLane);
             }
+
+            AppendLayout(output, "LayoutElement", entity);
 
             if (EntityManager.HasBuffer<Game.Objects.SubObject>(entity))
             {
@@ -235,6 +241,20 @@ namespace StuckEntityCleaner.Systems
                 if (entryCount < subObjects.Length)
                     output.AppendLine($"SubObject entries omitted: {subObjects.Length - entryCount}");
             }
+        }
+
+        private void AppendLayout(StringBuilder output, string label, Entity entity)
+        {
+            if (!EntityManager.HasBuffer<LayoutElement>(entity))
+                return;
+
+            DynamicBuffer<LayoutElement> layout = EntityManager.GetBuffer<LayoutElement>(entity, true);
+            output.AppendLine($"{label} buffer entries: {layout.Length}");
+            int entryCount = Math.Min(layout.Length, 64);
+            for (int i = 0; i < entryCount; i++)
+                AppendEntityReference(output, $"{label}[{i}].m_Vehicle", layout[i].m_Vehicle);
+            if (entryCount < layout.Length)
+                output.AppendLine($"{label} entries omitted: {layout.Length - entryCount}");
         }
 
         private void AppendEntityReference(StringBuilder output, string label, Entity entity)
