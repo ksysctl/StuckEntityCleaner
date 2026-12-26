@@ -5,7 +5,7 @@ Stuck Entity Cleaner is a Cities: Skylines II mod that periodically detects and 
 ## Features
 
 - Detects vehicles and hearses with failed or obsolete paths.
-- Tracks stationary entities and cleans them after repeated updates without significant movement.
+- Tracks stationary entities and cleans them after repeated updates without significant movement. Trains (which wait at signals, depots, and stations) and vehicles that are boarding passengers or loading cargo are never cleaned for being stationary; they are cleaned only for failed or obsolete paths or orphaned attachments.
 - Detects citizens stuck in transport for too long.
 - Marks trailers and child vehicles linked by `Attached` or `Owner` for cleanup with a stuck truck or vehicle.
 - Cleans orphaned trailer entities and trailer-prefab props across trailer types, not only box trailers: missing or deleted explicit parents and unlinked `CarTrailer` entities are cleaned, while vehicle-backed trailers without an explicit relationship are left alone. Deleted and temporary entities are excluded. Parked cars and trains remain excluded from general vehicle cleanup.
@@ -33,7 +33,7 @@ All cleanup options are enabled by default:
 
 ## How it works
 
-The ECS system runs in the game simulation update phase. It caches separate queries for vehicles, attached or owner-linked trailers and child vehicles, unlinked trailers, and citizens. Trailer linkage checks do not depend solely on the `CarTrailer` component, because some attached child vehicles may lack that marker. Each eligible vehicle or citizen receives a `StuckTracker` component that stores its last position and stationary strike count. The system checks every 512 game-simulation frames; an entity reaches the stationary threshold after 8 consecutive checks without significant movement (about 4,096 game-simulation frames). This is a frame count, not a fixed duration in seconds, so elapsed real time depends on simulation speed. Vehicles and hearses with failed or obsolete paths can be cleaned immediately without waiting for the stationary threshold.
+The ECS system runs in the game simulation update phase. It caches separate queries for vehicles, attached or owner-linked trailers and child vehicles, unlinked trailers, and citizens. Trailer linkage checks do not depend solely on the `CarTrailer` component, because some attached child vehicles may lack that marker. Each eligible vehicle or citizen receives a `StuckTracker` component that stores its last position and stationary strike count. The system checks every 512 game-simulation frames; an entity reaches the stationary threshold after 8 consecutive checks without significant movement (about 4,096 game-simulation frames). This is a frame count, not a fixed duration in seconds, so elapsed real time depends on simulation speed. Vehicles and hearses with failed or obsolete paths can be cleaned immediately without waiting for the stationary threshold. The stationary threshold does not apply to trains or to vehicles whose `CargoTransport` or `PublicTransport` state has the `Boarding` flag; their strike count is reset while boarding. With debug logs on, detection entries include the vehicle kind (train, hearse, vehicle) and prefab name.
 
 Cleanup is performed by adding `Game.Common.Deleted` to an eligible entity. The mod does not call `EntityManager.DestroyEntity()` directly.
 

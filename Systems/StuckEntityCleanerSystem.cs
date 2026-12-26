@@ -220,7 +220,7 @@ namespace StuckEntityCleaner.Systems
         }
 
         /// <summary>
-        /// Processes eligible vehicles and hearses using failed paths and stationary strike counts.
+        /// Processes eligible vehicles and hearses using failed paths and stationary strike counts. Trains and boarding vehicles are excluded from the stationary rule.
         /// </summary>
         private void ProcessVehicleQuery(bool forceClean, ModSettings settings)
         {
@@ -270,7 +270,14 @@ namespace StuckEntityCleaner.Systems
                     if ((isHearse && !settings.CleanHearses) ||
                         (!isHearse && !settings.CleanVehicles))
                         continue;
-                    bool eligible = orphanedAttachment || hasFailedPath || tracker.StuckCount >= StuckThreshold;
+                    bool isTrain = EntityManager.HasComponent<Train>(entity);
+                    bool isBoarding = IsBoarding(entity);
+                    // Loading vehicles are legitimately stationary; do not accumulate strikes while boarding.
+                    if (isBoarding)
+                        tracker.StuckCount = 0;
+                    VehicleStuckReason stuckReason = VehicleStuckPolicy.Evaluate(
+                        orphanedAttachment, hasFailedPath, isTrain, isBoarding, tracker.StuckCount, StuckThreshold);
+                    bool eligible = stuckReason != VehicleStuckReason.None;
 
                     EntityManager.SetComponentData(entity, tracker);
 
@@ -278,11 +285,12 @@ namespace StuckEntityCleaner.Systems
                     {
                         if (settings.DebugLogs)
                         {
-                            string entityType = isHearse ? "hearse" : "vehicle";
-                            string reason = orphanedAttachment
-                                ? "orphaned attachment"
-                                : hasFailedPath ? "failed or obsolete path" : "stationary threshold";
-                            Mod.log.Info($"Stuck {entityType} detected: Entity={entity.Index}, Reason={reason}, StuckCount={tracker.StuckCount}");
+                            string entityType = isHearse ? "hearse" : isTrain ? "train" : "vehicle";
+                            string reason = VehicleStuckPolicy.Describe(stuckReason);
+                            string prefabName = EntityManager.HasComponent<PrefabRef>(entity)
+                                ? m_PrefabSystem.GetPrefabName(EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab)
+                                : "unknown";
+                            Mod.log.Info($"Stuck {entityType} detected: Entity={entity.Index}, Prefab={prefabName}, Reason={reason}, StuckCount={tracker.StuckCount}");
                         }
 
                         // Deleted is an engine-owned cleanup signal; this mod never destroys entities directly.
@@ -327,6 +335,18 @@ namespace StuckEntityCleaner.Systems
                 if (trainUnits.IsCreated)
                     trainUnits.Dispose();
             }
+        }
+
+        /// <summary>
+        /// Returns whether the vehicle is currently boarding passengers or loading cargo.
+        /// </summary>
+        private bool IsBoarding(Entity entity)
+        {
+            if (EntityManager.HasComponent<Game.Vehicles.CargoTransport>(entity)
+                && (EntityManager.GetComponentData<Game.Vehicles.CargoTransport>(entity).m_State & CargoTransportFlags.Boarding) != 0)
+                return true;
+            return EntityManager.HasComponent<Game.Vehicles.PublicTransport>(entity)
+                && (EntityManager.GetComponentData<Game.Vehicles.PublicTransport>(entity).m_State & PublicTransportFlags.Boarding) != 0;
         }
 
         /// <summary>
